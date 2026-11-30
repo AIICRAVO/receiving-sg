@@ -43,7 +43,7 @@
     .btn-photos { background: #0284c7; color: #fff; }
     .btn-packing { background: #16a34a; color: #fff; }
 
-    #erro { display: none; background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; text-align: center; margin-bottom: 12px; font-weight: 600; }
+    #erro { display: none; background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; text-align: center; margin-bottom: 12px; font-weight: 600; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -162,16 +162,18 @@
     }
 
     function buscarMaterial(codigoLido) {
-      const q = codigoLido.toUpperCase();
+      const q = codigoLido.toUpperCase().replace(/\s+/g, ' ');
       const item = baseDados.find(m => 
-        (m.qr_raw && m.qr_raw.toUpperCase() === q) ||
-        m.tag.toUpperCase().includes(q) || 
-        m.master_tag.toUpperCase().includes(q)
+        (m.qr_raw && q.includes(m.qr_raw.toUpperCase())) ||
+        (m.tag && q.includes(m.tag.toUpperCase())) ||
+        (m.master_tag && q.includes(m.master_tag.toUpperCase())) ||
+        (m.tag && m.tag.toUpperCase().includes(q)) || 
+        (m.master_tag && m.master_tag.toUpperCase().includes(q))
       );
 
       if (!item) {
         document.getElementById('resultado').style.display = 'none';
-        mostrarErro("Tag não encontrada: " + codigoLido);
+        mostrarErro("Tag não encontrada: [" + codigoLido + "]");
         return;
       }
 
