@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consulta de Material - Exportação</title>
+  <script src="https://unpkg.com" type="text/javascript"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 12px; background: #e2e8f0; color: #1e293b; }
+    .container { max-width: 480px; margin: 0 auto; }
+    
+    /* Topo e Scanner */
+    .top-bar { background: #1e293b; color: #fff; padding: 14px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .top-bar h1 { font-size: 1.05rem; margin: 0; font-weight: 600; }
+    .badge-offline { font-size: 0.7rem; background: #10b981; color: #fff; padding: 3px 8px; border-radius: 99px; font-weight: 600; }
+    
+    .search-card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 14px; }
+    #reader { width: 100%; border-radius: 8px; overflow: hidden; display: none; margin-bottom: 10px; }
+    .btn-scan { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    .btn-stop { width: 100%; padding: 12px; background: #dc2626; color: #fff; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; display: none; }
+    .manual-box { display: flex; gap: 6px; margin-top: 10px; }
+    .manual-box input { flex: 1; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem; }
+    .manual-box button { padding: 9px 14px; background: #334155; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+
+    /* Cartão Estilo App Coletor */
+    .result-card { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); display: none; }
+    .card-header { border-bottom: 1px solid #dbeafe; padding-bottom: 10px; margin-bottom: 12px; }
+    .card-title { font-size: 0.95rem; font-weight: 700; color: #1e3a8a; margin: 0 0 2px; }
+    .card-subtitle { font-size: 0.8rem; color: #3b82f6; font-weight: 600; }
+
+    .field-box { background: #fff; border: 1px solid #dbeafe; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+    .field-label { font-size: 0.68rem; text-transform: uppercase; color: #64748b; font-weight: 700; display: block; margin-bottom: 2px; }
+    .field-value { font-size: 0.88rem; font-weight: 700; color: #0f172a; word-break: break-all; }
+    .field-value.highlight { color: #1d4ed8; }
+
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Botões de Ação (Fotos PDF e Packing List PDF) */
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .btn-action { padding: 12px 8px; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-photos { background: #0284c7; color: #fff; }
+    .btn-packing { background: #16a34a; color: #fff; }
+
+    #erro { display: none; background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; text-align: center; margin-bottom: 12px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <h1>Conferência de Materiais</h1>
+      <span id="status-sw" class="badge-offline">Offline Ready</span>
+    </div>
+
+    <div class="search-card">
+      <div id="reader"></div>
+      <button id="btn-scan" class="btn-scan" onclick="iniciarScanner()">📷 Bipar QR Code da Etiqueta</button>
+      <button id="btn-stop" class="btn-stop" onclick="pararScanner()">✖ Fechar Câmera</button>
+      <div class="manual-box">
+        <input type="text" id="input-busca" placeholder="Ou digite a Tag / Master Tag...">
+        <button onclick="buscarManual()">Buscar</button>
+      </div>
+    </div>
+
+    <div id="erro"></div>
+
+    <div id="resultado" class="result-card">
+      <div class="card-header">
+        <div class="card-title" id="res-origem">Material Identificado</div>
+        <div class="card-subtitle" id="res-projeto-local"></div>
+      </div>
+
+      <div class="field-box">
+        <span class="field-label">Master Tag</span>
+        <span class="field-value" id="res-master-tag"></span>
+      </div>
+
+      <div class="field-box">
+        <span class="field-label">Tag Number</span>
+        <span class="field-value" id="res-tag"></span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field-box">
+          <span class="field-label">Isométrico (ISO)</span>
+          <span class="field-value highlight" id="res-iso"></span>
+        </div>
+        <div class="field-box">
+          <span class="field-label">Revisão</span>
+          <span class="field-value" id="res-rev"></span>
+        </div>
+      </div>
+
+      <div class="grid-equal">
+        <div class="field-box">
+          <span class="field-label">Tipo de Material</span>
+          <span class="field-value" id="res-tipo"></span>
+        </div>
+        <div class="field-box">
+          <span class="field-label">Peso</span>
+          <span class="field-value" id="res-peso"></span>
+        </div>
+      </div>
+
+      <div class="field-box">
+        <span class="field-label">Descrição / Categoria</span>
+        <span class="field-value" id="res-desc"></span>
+      </div>
+
+      <div class="actions">
+        <a id="btn-ver-fotos" href="#" target="_blank" class="btn-action btn-photos">🖼️ Ver Fotos (PDF)</a>
+        <a id="btn-packing" href="#" target="_blank" class="btn-action btn-packing">📄 Packing List</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let baseDados = [];
+    let html5QrCode = null;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    fetch('./dados.json')
+      .then(res => res.json())
+      .then(data => { baseDados = data; })
+      .catch(() => mostrarErro("Erro ao carregar o arquivo dados.json."));
+
+    function iniciarScanner() {
+      document.getElementById('erro').style.display = 'none';
+      document.getElementById('reader').style.display = 'block';
+      document.getElementById('btn-scan').style.display = 'none';
+      document.getElementById('btn-stop').style.display = 'block';
+
+      html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        (textoLido) => {
+          pararScanner();
+          buscarMaterial(textoLido.trim());
+        },
+        () => {}
+      ).catch(() => {
+        mostrarErro("Permissão de câmera negada ou indisponível.");
+        pararScanner();
+      });
+    }
+
+    function pararScanner() {
+      if (html5QrCode) html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
+      document.getElementById('reader').style.display = 'none';
+      document.getElementById('btn-scan').style.display = 'block';
+      document.getElementById('btn-stop').style.display = 'none';
+    }
+
+    function buscarManual() {
+      const termo = document.getElementById('input-busca').value.trim();
+      if (termo) buscarMaterial(termo);
+    }
+
+    function buscarMaterial(codigoLido) {
+      const q = codigoLido.toUpperCase();
+      const item = baseDados.find(m => 
+        (m.qr_raw && m.qr_raw.toUpperCase() === q) ||
+        m.tag.toUpperCase().includes(q) || 
+        m.master_tag.toUpperCase().includes(q)
+      );
+
+      if (!item) {
+        document.getElementById('resultado').style.display = 'none';
+        mostrarErro("Tag não encontrada: " + codigoLido);
+        return;
+      }
+
+      document.getElementById('erro').style.display = 'none';
+      document.getElementById('res-origem').textContent = item.origem || 'Material Fabricado Identificado';
+      document.getElementById('res-projeto-local').textContent = "Projeto: " + item.projeto + " • Local: " + item.local;
+      document.getElementById('res-master-tag').textContent = item.master_tag;
+      document.getElementById('res-tag').textContent = item.tag;
+      document.getElementById('res-iso').textContent = item.isometrico;
+      document.getElementById('res-rev').textContent = item.revisao;
+      document.getElementById('res-tipo').textContent = item.tipo_material;
+      document.getElementById('res-peso').textContent = item.peso;
+      document.getElementById('res-desc').textContent = item.descricao + " (" + item.categoria + ")";
+
+      const btnFotos = document.getElementById('btn-ver-fotos');
+      if (item.arquivo_fotos) {
+        btnFotos.href = "./fotos/" + item.arquivo_fotos;
+        btnFotos.style.display = 'flex';
+      } else {
+        btnFotos.style.display = 'none';
+      }
+
+      const btnPacking = document.getElementById('btn-packing');
+      if (item.packing_list) {
+        btnPacking.href = "./packing-lists/" + item.packing_list;
+        btnPacking.style.display = 'flex';
+      } else {
+        btnPacking.style.display = 'none';
+      }
+
+      document.getElementById('resultado').style.display = 'block';
+    }
+
+    function mostrarErro(msg) {
+      const el = document.getElementById('erro');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

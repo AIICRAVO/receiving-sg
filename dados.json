@@ -1,0 +1,21 @@
+[
+  {
+    "qr_raw": "P84-M06-BG-B10-0213-001-001",
+    "origem": "Material Fabricado Identificado",
+    "projeto": "PETROBRAS P84",
+    "local": "M06 / LVL 4",
+    "master_tag": "P84-M06-BG-B10-0213-001-001",
+    "tag": "M06_1\"-BG-B10-0213-NI_SPOOL01",
+    "isometrico": "I-IS-3010.2S-1416-200-S2N-1379",
+    "revisao": "0",
+    "tipo_material": "PIPING • CS",
+    "peso": "11,51 kg",
+    "categoria": "CAT B SPLIT SCOPE",
+    "descricao": "INERT GAS",
+    "fotos": [
+      "spool01-foto1.jpg",
+      "spool01-foto2.jpg"
+    ],
+    "packing_list": "PL-P84-001.pdf"
+  }
+]
