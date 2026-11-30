@@ -1,4 +1,4 @@
-const CACHE_NAME = 'materiais-offline-v1';
+const CACHE_NAME = 'materiais-offline-v2';
 
 const ARQUIVOS_OFFLINE = [
   './',
