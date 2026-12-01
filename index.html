@@ -1,217 +1,1395 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Consulta de Material - Exportação</title>
-  <script src="https://unpkg.com" type="text/javascript"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Wareflow · Material Receiving</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- html5-qrcode — pinned version for reliability -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 12px; background: #e2e8f0; color: #1e293b; }
-    .container { max-width: 480px; margin: 0 auto; }
-    
-    /* Topo e Scanner */
-    .top-bar { background: #1e293b; color: #fff; padding: 14px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .top-bar h1 { font-size: 1.05rem; margin: 0; font-weight: 600; }
-    .badge-offline { font-size: 0.7rem; background: #10b981; color: #fff; padding: 3px 8px; border-radius: 99px; font-weight: 600; }
-    
-    .search-card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 14px; }
-    #reader { width: 100%; border-radius: 8px; overflow: hidden; display: none; margin-bottom: 10px; }
-    .btn-scan { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
-    .btn-stop { width: 100%; padding: 12px; background: #dc2626; color: #fff; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; display: none; }
-    .manual-box { display: flex; gap: 6px; margin-top: 10px; }
-    .manual-box input { flex: 1; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem; }
-    .manual-box button { padding: 9px 14px; background: #334155; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    /* ══════════════════════════════════════════════
+       WAREFLOW DESIGN TOKENS
+    ══════════════════════════════════════════════ */
+    :root {
+      --wf-bg:          #090D16;
+      --wf-surface:     #0F172A;
+      --wf-surface2:    #1E293B;
+      --wf-surface3:    #293548;
+      --wf-border:      #334155;
+      --wf-border2:     #475569;
+      --wf-cyan:        #0EA5E9;
+      --wf-cyan-dark:   #0284C7;
+      --wf-cyan-glow:   rgba(14,165,233,0.15);
+      --wf-emerald:     #10B981;
+      --wf-amber:       #F59E0B;
+      --wf-red:         #EF4444;
+      --wf-indigo:      #6366F1;
+      --wf-text:        #F1F5F9;
+      --wf-text-muted:  #94A3B8;
+      --wf-text-dim:    #64748B;
+      --radius-sm:      8px;
+      --radius-md:      12px;
+      --radius-lg:      16px;
+      --radius-xl:      20px;
+      --shadow-card:    0 4px 24px rgba(0,0,0,0.5);
+      --shadow-glow:    0 0 20px rgba(14,165,233,0.25);
+      --transition:     0.2s cubic-bezier(0.4,0,0.2,1);
+    }
 
-    /* Cartão Estilo App Coletor */
-    .result-card { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); display: none; }
-    .card-header { border-bottom: 1px solid #dbeafe; padding-bottom: 10px; margin-bottom: 12px; }
-    .card-title { font-size: 0.95rem; font-weight: 700; color: #1e3a8a; margin: 0 0 2px; }
-    .card-subtitle { font-size: 0.8rem; color: #3b82f6; font-weight: 600; }
+    /* ══ RESET ══ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
 
-    .field-box { background: #fff; border: 1px solid #dbeafe; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-    .field-label { font-size: 0.68rem; text-transform: uppercase; color: #64748b; font-weight: 700; display: block; margin-bottom: 2px; }
-    .field-value { font-size: 0.88rem; font-weight: 700; color: #0f172a; word-break: break-all; }
-    .field-value.highlight { color: #1d4ed8; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--wf-bg);
+      color: var(--wf-text);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
 
-    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
-    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    /* ══ HEADER ══ */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--wf-surface);
+      border-bottom: 1px solid var(--wf-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 0 16px;
+    }
+    .header-inner {
+      max-width: 480px;
+      margin: 0 auto;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--wf-cyan), var(--wf-cyan-dark));
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-glow);
+    }
+    .logo-icon svg { width: 20px; height: 20px; fill: white; }
+    .logo-text { line-height: 1.1; }
+    .logo-text strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--wf-text);
+      letter-spacing: -0.3px;
+    }
+    .logo-text span {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--wf-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .badge-sw {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(16,185,129,0.15);
+      color: var(--wf-emerald);
+      border: 1px solid rgba(16,185,129,0.3);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .badge-sw.offline {
+      background: rgba(239,68,68,0.15);
+      color: var(--wf-red);
+      border-color: rgba(239,68,68,0.3);
+    }
+    .badge-sw::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
 
-    /* Botões de Ação (Fotos PDF e Packing List PDF) */
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-    .btn-action { padding: 12px 8px; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
-    .btn-photos { background: #0284c7; color: #fff; }
-    .btn-packing { background: #16a34a; color: #fff; }
+    /* ══ MAIN LAYOUT ══ */
+    main {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 20px 16px 100px;
+    }
 
-    #erro { display: none; background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; text-align: center; margin-bottom: 12px; font-weight: 600; word-break: break-all; }
+    /* ══ SECTION LABEL ══ */
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--wf-text-dim);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--wf-border);
+    }
+
+    /* ══ CARD ══ */
+    .card {
+      background: var(--wf-surface);
+      border: 1px solid var(--wf-border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+    .card-header {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--wf-border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-header-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-header-icon.cyan { background: var(--wf-cyan-glow); color: var(--wf-cyan); }
+    .card-header-icon.emerald { background: rgba(16,185,129,0.12); color: var(--wf-emerald); }
+    .card-header-icon svg { width: 16px; height: 16px; }
+    .card-header-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--wf-text);
+    }
+    .card-header-sub {
+      font-size: 11px;
+      color: var(--wf-text-muted);
+      margin-top: 1px;
+    }
+    .card-body { padding: 16px 18px; }
+
+    /* ══ SEARCH ══ */
+    .search-wrap {
+      position: relative;
+    }
+    .search-input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .input-icon-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .input-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--wf-text-dim);
+      pointer-events: none;
+      width: 16px;
+      height: 16px;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      color: var(--wf-text);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px 12px 38px;
+      font-size: 14px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .search-input::placeholder { color: var(--wf-text-dim); }
+    .search-input:focus {
+      border-color: var(--wf-cyan);
+      box-shadow: 0 0 0 3px var(--wf-cyan-glow);
+    }
+
+    /* ══ SUGGESTIONS DROPDOWN ══ */
+    .suggestions-box {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      border-radius: var(--radius-md);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+      z-index: 50;
+      overflow: hidden;
+      display: none;
+    }
+    .suggestions-box.show { display: block; }
+    .suggestion-header {
+      padding: 8px 14px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--wf-text-dim);
+      border-bottom: 1px solid var(--wf-border);
+    }
+    .suggestion-item {
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: background var(--transition);
+      border-bottom: 1px solid var(--wf-border);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover, .suggestion-item:active { background: var(--wf-surface3); }
+    .suggestion-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--wf-cyan);
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+    .suggestion-info { flex: 1; min-width: 0; }
+    .suggestion-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--wf-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suggestion-tag mark {
+      background: none;
+      color: var(--wf-cyan);
+      font-weight: 700;
+    }
+    .suggestion-desc {
+      font-size: 11px;
+      color: var(--wf-text-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suggestion-proj {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--wf-text-dim);
+      background: var(--wf-surface3);
+      border: 1px solid var(--wf-border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ══ BUTTONS ══ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      white-space: nowrap;
+      text-decoration: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-cyan {
+      background: var(--wf-cyan);
+      color: #fff;
+      padding: 12px 18px;
+      font-size: 13px;
+    }
+    .btn-cyan:hover, .btn-cyan:active { background: var(--wf-cyan-dark); transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      color: var(--wf-text-muted);
+      border: 1px solid var(--wf-border);
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+    .btn-outline:hover, .btn-outline:active {
+      border-color: var(--wf-border2);
+      color: var(--wf-text);
+      background: var(--wf-surface2);
+    }
+    .btn-emerald {
+      background: rgba(16,185,129,0.12);
+      color: var(--wf-emerald);
+      border: 1px solid rgba(16,185,129,0.3);
+      padding: 12px 18px;
+      font-size: 13px;
+    }
+    .btn-emerald:hover, .btn-emerald:active {
+      background: rgba(16,185,129,0.22);
+      transform: translateY(-1px);
+    }
+    .btn-indigo {
+      background: rgba(99,102,241,0.12);
+      color: var(--wf-indigo);
+      border: 1px solid rgba(99,102,241,0.3);
+      padding: 12px 18px;
+      font-size: 13px;
+    }
+    .btn-indigo:hover, .btn-indigo:active {
+      background: rgba(99,102,241,0.22);
+      transform: translateY(-1px);
+    }
+    .btn-block { width: 100%; }
+
+    /* ══ QR SCANNER ══ */
+    .scanner-container {
+      display: none;
+      margin-top: 14px;
+    }
+    .scanner-container.active { display: block; }
+    #reader {
+      width: 100%;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #000;
+      border: 2px solid var(--wf-cyan);
+      box-shadow: var(--shadow-glow);
+    }
+    /* Override html5-qrcode default styles */
+    #reader video { width: 100% !important; border-radius: var(--radius-sm); }
+    #reader img { display: none !important; }
+    #reader__scan_region { border-radius: var(--radius-sm); }
+
+    .scanner-hint {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--wf-cyan-glow);
+      border: 1px solid rgba(14,165,233,0.3);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--wf-cyan);
+    }
+
+    .camera-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* ══ ERROR BANNER ══ */
+    .error-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      color: var(--wf-red);
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+    .error-banner.show { display: flex; }
+    .error-banner svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    /* ══ SCAN SUCCESS FLASH ══ */
+    @keyframes scanFlash {
+      0%   { opacity: 1; }
+      50%  { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+    .scan-flash { animation: scanFlash 0.3s ease-in-out 2; }
+
+    /* ══ RESULT CARD ══ */
+    #result-section { display: none; }
+    #result-section.show { display: block; }
+
+    .result-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--wf-border);
+    }
+    .result-icon-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--wf-cyan-glow), rgba(14,165,233,0.05));
+      border: 1px solid rgba(14,165,233,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--wf-cyan);
+    }
+    .result-icon-wrap svg { width: 24px; height: 24px; }
+    .result-title-block { flex: 1; min-width: 0; }
+    .result-tag {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--wf-text);
+      word-break: break-all;
+      line-height: 1.3;
+    }
+    .result-desc-line {
+      font-size: 12px;
+      color: var(--wf-text-muted);
+      margin-top: 4px;
+    }
+    .result-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-top: 6px;
+    }
+    .result-status-badge.catA { background: rgba(239,68,68,0.12); color: var(--wf-red); border: 1px solid rgba(239,68,68,0.3); }
+    .result-status-badge.catB { background: rgba(245,158,11,0.12); color: var(--wf-amber); border: 1px solid rgba(245,158,11,0.3); }
+
+    /* ══ DATA GRID ══ */
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .data-cell {
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .data-cell.full { grid-column: 1 / -1; }
+    .data-cell-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--wf-text-dim);
+      margin-bottom: 3px;
+    }
+    .data-cell-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--wf-text);
+      word-break: break-word;
+      line-height: 1.4;
+    }
+    .data-cell-value.mono {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 11px;
+    }
+    .data-cell-value.cyan { color: var(--wf-cyan); }
+
+    /* ══ PHOTO GRID ══ */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .photo-thumb {
+      aspect-ratio: 4/3;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--wf-border);
+      cursor: pointer;
+      position: relative;
+      background: var(--wf-surface2);
+      transition: transform var(--transition), border-color var(--transition);
+    }
+    .photo-thumb:hover { transform: scale(1.02); border-color: var(--wf-cyan); }
+    .photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-thumb .photo-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(9,13,22,0.7) 0%, transparent 60%);
+      display: flex;
+      align-items: flex-end;
+      padding: 8px;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .photo-thumb:hover .photo-overlay { opacity: 1; }
+    .photo-overlay span { font-size: 10px; color: #fff; font-weight: 600; }
+    /* placeholder for missing images */
+    .photo-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--wf-text-dim);
+    }
+    .photo-placeholder svg { width: 28px; height: 28px; }
+    .photo-placeholder span { font-size: 10px; font-weight: 600; }
+
+    /* ══ ACTION BUTTONS ROW ══ */
+    .action-row {
+      display: grid;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    /* ══ LIGHTBOX ══ */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(0,0,0,0.92);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 20px;
+    }
+    .lightbox.show { display: flex; }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 70dvh;
+      border-radius: var(--radius-md);
+      object-fit: contain;
+    }
+    .lightbox-caption {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--wf-text-muted);
+      text-align: center;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      color: var(--wf-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .lightbox-nav {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .lightbox-nav button {
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      color: var(--wf-text);
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .lightbox-nav button:hover { background: var(--wf-surface3); }
+
+    /* ══ MODAL (PACKING LIST PICKER) ══ */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 998;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px);
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-sheet {
+      background: var(--wf-surface);
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      border: 1px solid var(--wf-border);
+      border-bottom: none;
+      width: 100%;
+      max-width: 480px;
+      padding: 24px 20px 40px;
+      animation: slideUp 0.25s cubic-bezier(0.4,0,0.2,1);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+    .modal-drag {
+      width: 40px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--wf-border2);
+      margin: 0 auto 20px;
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--wf-text);
+      margin-bottom: 6px;
+    }
+    .modal-sub {
+      font-size: 12px;
+      color: var(--wf-text-muted);
+      margin-bottom: 20px;
+    }
+    .pl-option {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all var(--transition);
+      margin-bottom: 10px;
+    }
+    .pl-option:hover, .pl-option:active {
+      border-color: var(--wf-cyan);
+      background: var(--wf-cyan-glow);
+      transform: translateY(-1px);
+    }
+    .pl-option-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      background: rgba(99,102,241,0.12);
+      border: 1px solid rgba(99,102,241,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--wf-indigo);
+      flex-shrink: 0;
+    }
+    .pl-option-icon svg { width: 20px; height: 20px; }
+    .pl-option-info { flex: 1; }
+    .pl-option-name { font-size: 14px; font-weight: 700; color: var(--wf-text); }
+    .pl-option-meta { font-size: 11px; color: var(--wf-text-muted); margin-top: 2px; }
+    .pl-option-arrow { color: var(--wf-text-dim); }
+    .pl-option-arrow svg { width: 16px; height: 16px; }
+    .modal-cancel {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: transparent;
+      border: 1px solid var(--wf-border);
+      border-radius: var(--radius-md);
+      color: var(--wf-text-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      margin-top: 4px;
+      transition: all var(--transition);
+    }
+    .modal-cancel:hover { background: var(--wf-surface2); color: var(--wf-text); }
+
+    /* ══ EMPTY STATE ══ */
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--wf-text-dim);
+    }
+    .empty-state svg { width: 48px; height: 48px; margin: 0 auto 16px; opacity: 0.4; }
+    .empty-state h3 { font-size: 16px; font-weight: 700; color: var(--wf-text-muted); margin-bottom: 8px; }
+    .empty-state p { font-size: 13px; line-height: 1.6; }
+
+    /* ══ FOOTER ══ */
+    .footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 16px 20px;
+      background: linear-gradient(to top, var(--wf-bg) 60%, transparent);
+      display: flex;
+      justify-content: center;
+    }
+    .footer-inner {
+      max-width: 480px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--wf-text-dim);
+    }
+    .footer-inner strong { color: var(--wf-cyan); font-weight: 700; }
+
+    /* ══ SCROLL TO TOP / ANIMATE IN ══ */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 0.3s ease both; }
+
+    /* ══ RESPONSIVE ADJUSTMENTS ══ */
+    @media (max-width: 360px) {
+      .data-grid { grid-template-columns: 1fr; }
+      .photo-grid { grid-template-columns: repeat(2, 1fr); }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="top-bar">
-      <h1>Conferência de Materiais</h1>
-      <span id="status-sw" class="badge-offline">Offline Ready</span>
-    </div>
 
-    <div class="search-card">
-      <div id="reader"></div>
-      <button id="btn-scan" class="btn-scan" onclick="iniciarScanner()">📷 Bipar QR Code da Etiqueta</button>
-      <button id="btn-stop" class="btn-stop" onclick="pararScanner()">✖ Fechar Câmera</button>
-      <div class="manual-box">
-        <input type="text" id="input-busca" placeholder="Ou digite a Tag / Master Tag...">
-        <button onclick="buscarManual()">Buscar</button>
+  <!-- ══ HEADER ══ -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">
+          <!-- Wareflow-style warehouse icon -->
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M1 11L12 2l11 9v11a1 1 0 01-1 1H2a1 1 0 01-1-1V11z" stroke="white" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+            <path d="M9 22V12h6v10" stroke="white" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <strong>Wareflow</strong>
+          <span>Material Receiving</span>
+        </div>
       </div>
+      <div id="status-sw" class="badge-sw offline">Connecting</div>
     </div>
+  </header>
 
-    <div id="erro"></div>
+  <!-- ══ MAIN ══ -->
+  <main>
 
-    <div id="resultado" class="result-card">
+    <!-- SEARCH SECTION -->
+    <p class="section-label">Material Lookup</p>
+    <div class="card">
       <div class="card-header">
-        <div class="card-title" id="res-origem">Material Identificado</div>
-        <div class="card-subtitle" id="res-projeto-local"></div>
-      </div>
-
-      <div class="field-box">
-        <span class="field-label">Master Tag</span>
-        <span class="field-value" id="res-master-tag"></span>
-      </div>
-
-      <div class="field-box">
-        <span class="field-label">Tag Number</span>
-        <span class="field-value" id="res-tag"></span>
-      </div>
-
-      <div class="grid-2">
-        <div class="field-box">
-          <span class="field-label">Isométrico (ISO)</span>
-          <span class="field-value highlight" id="res-iso"></span>
+        <div class="card-header-icon cyan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
         </div>
-        <div class="field-box">
-          <span class="field-label">Revisão</span>
-          <span class="field-value" id="res-rev"></span>
+        <div>
+          <div class="card-header-title">Search Material</div>
+          <div class="card-header-sub">Tag, Master Tag or scan QR Code</div>
         </div>
       </div>
-
-      <div class="grid-equal">
-        <div class="field-box">
-          <span class="field-label">Tipo de Material</span>
-          <span class="field-value" id="res-tipo"></span>
+      <div class="card-body">
+        <div class="search-wrap">
+          <div class="search-input-row">
+            <div class="input-icon-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+              </svg>
+              <input
+                type="text"
+                id="input-search"
+                class="search-input"
+                placeholder="e.g. M06_1&quot;-BG-B10..."
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+              />
+            </div>
+          </div>
+          <!-- Suggestions dropdown -->
+          <div id="suggestions-box" class="suggestions-box">
+            <div class="suggestion-header">Matching Tags</div>
+            <div id="suggestions-list"></div>
+          </div>
         </div>
-        <div class="field-box">
-          <span class="field-label">Peso</span>
-          <span class="field-value" id="res-peso"></span>
+
+        <!-- Camera buttons -->
+        <div style="margin-top:12px;" class="camera-btn-row">
+          <button class="btn btn-cyan" id="btn-scan" onclick="toggleScanner()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/>
+              <rect x="3" y="16" width="5" height="5" rx="1"/>
+              <path d="M21 16h-3a2 2 0 00-2 2v3M21 21v.01M12 7v3a2 2 0 01-2 2H7M3 12h.01M12 3h.01M12 12h.01M12 21h.01M12 17h.01M17 12h.01"/>
+            </svg>
+            Scan QR Code
+          </button>
+          <button class="btn btn-outline" id="btn-stop-scan" onclick="stopScanner()" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+            </svg>
+            Stop Camera
+          </button>
+        </div>
+
+        <!-- Scanner viewport -->
+        <div id="scanner-container" class="scanner-container">
+          <div id="reader"></div>
+          <div class="scanner-hint">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Point the camera at the QR Code label on the material
+          </div>
         </div>
       </div>
+    </div>
 
-      <div class="field-box">
-        <span class="field-label">Descrição / Categoria</span>
-        <span class="field-value" id="res-desc"></span>
-      </div>
+    <!-- ERROR BANNER -->
+    <div id="error-banner" class="error-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <span id="error-text">No material found. Check the tag and try again.</span>
+    </div>
 
-      <div class="actions">
-        <a id="btn-ver-fotos" href="#" target="_blank" class="btn-action btn-photos">🖼️ Ver Fotos (PDF)</a>
-        <a id="btn-packing" href="#" target="_blank" class="btn-action btn-packing">📄 Packing List</a>
+    <!-- RESULT SECTION -->
+    <div id="result-section">
+      <p class="section-label">Material Details</p>
+      <div class="card animate-in">
+        <div class="card-body">
+
+          <!-- Result header -->
+          <div class="result-header">
+            <div class="result-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/>
+                <line x1="7" y1="7" x2="7.01" y2="7"/>
+              </svg>
+            </div>
+            <div class="result-title-block">
+              <div class="result-tag" id="res-tag">—</div>
+              <div class="result-desc-line" id="res-desc">—</div>
+              <span class="result-status-badge catB" id="res-cat">—</span>
+            </div>
+          </div>
+
+          <!-- Data grid -->
+          <div class="data-grid">
+            <div class="data-cell full">
+              <div class="data-cell-label">Master Tag</div>
+              <div class="data-cell-value mono cyan" id="res-master-tag">—</div>
+            </div>
+            <div class="data-cell">
+              <div class="data-cell-label">Project</div>
+              <div class="data-cell-value" id="res-project">—</div>
+            </div>
+            <div class="data-cell">
+              <div class="data-cell-label">Location</div>
+              <div class="data-cell-value" id="res-local">—</div>
+            </div>
+            <div class="data-cell">
+              <div class="data-cell-label">Material Type</div>
+              <div class="data-cell-value" id="res-tipo">—</div>
+            </div>
+            <div class="data-cell">
+              <div class="data-cell-label">Weight</div>
+              <div class="data-cell-value" id="res-peso">—</div>
+            </div>
+            <div class="data-cell full">
+              <div class="data-cell-label">Isometric / Rev.</div>
+              <div class="data-cell-value mono" id="res-iso">—</div>
+            </div>
+            <div class="data-cell full">
+              <div class="data-cell-label">Origin</div>
+              <div class="data-cell-value" id="res-origem">—</div>
+            </div>
+          </div>
+
+          <!-- Photos section -->
+          <div id="photos-section" style="display:none;">
+            <div class="data-cell-label" style="margin-bottom:10px;">
+              <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.7px;color:var(--wf-text-dim);">
+                📷 Photos
+              </span>
+            </div>
+            <div class="photo-grid" id="photo-grid"></div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="action-row" id="action-row">
+            <!-- Rendered dynamically -->
+          </div>
+
+        </div>
       </div>
+    </div>
+
+    <!-- EMPTY STATE (shown before first search) -->
+    <div id="empty-state" class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="20" height="14" rx="2"/>
+        <line x1="8" y1="21" x2="16" y2="21"/>
+        <line x1="12" y1="17" x2="12" y2="21"/>
+      </svg>
+      <h3>No Material Selected</h3>
+      <p>Search by Tag or Master Tag above,<br/>or tap <strong>Scan QR Code</strong> to use your camera.</p>
+    </div>
+
+  </main>
+
+  <!-- ══ LIGHTBOX ══ -->
+  <div id="lightbox" class="lightbox" onclick="closeLightbox(event)">
+    <div class="lightbox-close" onclick="closeLightbox()">✕</div>
+    <img id="lightbox-img" src="" alt="" />
+    <div id="lightbox-caption" class="lightbox-caption"></div>
+    <div class="lightbox-nav">
+      <button onclick="lightboxNav(-1)" id="lb-prev">← Prev</button>
+      <button onclick="lightboxNav(1)"  id="lb-next">Next →</button>
     </div>
   </div>
 
+  <!-- ══ PACKING LIST MODAL ══ -->
+  <div id="pl-modal" class="modal-backdrop" onclick="closePLModal(event)">
+    <div class="modal-sheet">
+      <div class="modal-drag"></div>
+      <div class="modal-title">Select Packing List</div>
+      <div class="modal-sub" id="pl-modal-sub">This material appears in multiple packing lists. Choose which one to open.</div>
+      <div id="pl-options"></div>
+      <button class="modal-cancel" onclick="closePLModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ══ FOOTER ══ -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Powered by <strong>Wareflow</strong> · PETROBRAS P84
+    </div>
+  </footer>
+
+
   <script>
-    let baseDados = [];
-    let html5QrCode = null;
+    // ════════════════════════════════════════════
+    //  WAREFLOW · Material Receiving System
+    //  v2.0 · Singapore Field Operations
+    // ════════════════════════════════════════════
 
+    let baseDados     = [];
+    let html5QrCode   = null;
+    let scannerActive = false;
+    let currentItem   = null;
+    let lightboxPhotos= [];
+    let lightboxIndex = 0;
+
+    // ── Service Worker ──
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => setBadge(true))
+        .catch(() => setBadge(false));
+    } else {
+      setBadge(false);
     }
 
+    function setBadge(ok) {
+      const el = document.getElementById('status-sw');
+      if (ok) {
+        el.textContent = 'Offline Ready';
+        el.className   = 'badge-sw';
+      } else {
+        el.textContent = 'Online Only';
+        el.className   = 'badge-sw offline';
+      }
+    }
+
+    // ── Load data ──
     fetch('./dados.json')
-      .then(res => res.json())
-      .then(data => { baseDados = data; })
-      .catch(() => mostrarErro("Erro ao carregar o arquivo dados.json."));
+      .then(r => r.json())
+      .then(d => { baseDados = d; })
+      .catch(() => console.warn('Could not load dados.json'));
 
-    function iniciarScanner() {
-      document.getElementById('erro').style.display = 'none';
-      document.getElementById('reader').style.display = 'block';
-      document.getElementById('btn-scan').style.display = 'none';
-      document.getElementById('btn-stop').style.display = 'block';
+    // ── Search input live suggestions ──
+    const inputEl        = document.getElementById('input-search');
+    const suggestionsBox = document.getElementById('suggestions-box');
+    const suggestionsList= document.getElementById('suggestions-list');
 
-      html5QrCode = new Html5Qrcode("reader");
-      html5QrCode.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        (textoLido) => {
-          pararScanner();
-          buscarMaterial(textoLido.trim());
-        },
-        () => {}
-      ).catch(() => {
-        mostrarErro("Permissão de câmera negada ou indisponível.");
-        pararScanner();
-      });
+    inputEl.addEventListener('input', onSearchInput);
+    inputEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { hideSuggestions(); searchMaterial(inputEl.value.trim()); }
+      if (e.key === 'Escape') { hideSuggestions(); }
+    });
+
+    // Close suggestions on outside click
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.search-wrap')) hideSuggestions();
+    });
+
+    function onSearchInput() {
+      const q = inputEl.value.trim().toUpperCase();
+      if (q.length < 2) { hideSuggestions(); return; }
+
+      const matches = baseDados.filter(m =>
+        norm(m.tag).includes(q) ||
+        norm(m.master_tag).includes(q) ||
+        norm(m.qr_raw).includes(q) ||
+        norm(m.descricao).includes(q)
+      ).slice(0, 6);
+
+      if (!matches.length) { hideSuggestions(); return; }
+
+      suggestionsList.innerHTML = matches.map(m => {
+        const hl = highlightMatch(m.tag, q);
+        return `
+          <div class="suggestion-item" onclick="selectSuggestion('${escHtml(m.qr_raw)}')">
+            <div class="suggestion-dot"></div>
+            <div class="suggestion-info">
+              <div class="suggestion-tag">${hl}</div>
+              <div class="suggestion-desc">${escHtml(m.descricao)} · ${escHtml(m.local)}</div>
+            </div>
+            <div class="suggestion-proj">${escHtml(m.tipo_material)}</div>
+          </div>`;
+      }).join('');
+
+      suggestionsBox.classList.add('show');
     }
 
-    function pararScanner() {
-      if (html5QrCode) html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
-      document.getElementById('reader').style.display = 'none';
-      document.getElementById('btn-scan').style.display = 'block';
-      document.getElementById('btn-stop').style.display = 'none';
+    function highlightMatch(text, q) {
+      const idx = text.toUpperCase().indexOf(q);
+      if (idx === -1) return escHtml(text);
+      return escHtml(text.slice(0, idx))
+        + '<mark>' + escHtml(text.slice(idx, idx + q.length)) + '</mark>'
+        + escHtml(text.slice(idx + q.length));
     }
 
-    function buscarManual() {
-      const termo = document.getElementById('input-busca').value.trim();
-      if (termo) buscarMaterial(termo);
+    function hideSuggestions() { suggestionsBox.classList.remove('show'); }
+
+    function selectSuggestion(qrRaw) {
+      hideSuggestions();
+      const m = baseDados.find(x => x.qr_raw === qrRaw);
+      if (m) { inputEl.value = m.tag; renderResult(m); }
     }
 
-    function buscarMaterial(codigoLido) {
-      const q = codigoLido.toUpperCase().replace(/\s+/g, ' ');
-      const item = baseDados.find(m => 
-        (m.qr_raw && q.includes(m.qr_raw.toUpperCase())) ||
-        (m.tag && q.includes(m.tag.toUpperCase())) ||
-        (m.master_tag && q.includes(m.master_tag.toUpperCase())) ||
-        (m.tag && m.tag.toUpperCase().includes(q)) || 
-        (m.master_tag && m.master_tag.toUpperCase().includes(q))
+    // ── QR Scanner ──
+    function toggleScanner() {
+      if (scannerActive) stopScanner();
+      else startScanner();
+    }
+
+    function startScanner() {
+      const container = document.getElementById('scanner-container');
+      container.classList.add('active');
+      document.getElementById('btn-scan').style.display  = 'none';
+      document.getElementById('btn-stop-scan').style.display = '';
+
+      html5QrCode = new Html5Qrcode('reader');
+      Html5Qrcode.getCameras()
+        .then(cameras => {
+          if (!cameras || !cameras.length) throw new Error('No camera found');
+          // prefer rear camera
+          const cam = cameras.find(c =>
+            c.label.toLowerCase().includes('back') ||
+            c.label.toLowerCase().includes('rear') ||
+            c.label.toLowerCase().includes('environment')
+          ) || cameras[cameras.length - 1];
+
+          return html5QrCode.start(
+            cam.id,
+            { fps: 10, qrbox: { width: 240, height: 240 } },
+            (decodedText) => {
+              handleScan(decodedText);
+            },
+            null /* ignore verbose errors */
+          );
+        })
+        .then(() => { scannerActive = true; })
+        .catch(err => {
+          console.error('Camera error:', err);
+          showError('Camera access denied or unavailable. Please allow camera permission and try again.');
+          stopScanner();
+        });
+    }
+
+    function stopScanner() {
+      document.getElementById('scanner-container').classList.remove('active');
+      document.getElementById('btn-scan').style.display  = '';
+      document.getElementById('btn-stop-scan').style.display = 'none';
+
+      if (html5QrCode && scannerActive) {
+        html5QrCode.stop().catch(() => {});
+        html5QrCode.clear();
+      }
+      html5QrCode   = null;
+      scannerActive = false;
+    }
+
+    function handleScan(text) {
+      stopScanner();
+      inputEl.value = text;
+      document.body.classList.add('scan-flash');
+      setTimeout(() => document.body.classList.remove('scan-flash'), 600);
+      searchMaterial(text);
+    }
+
+    // ── Core search ──
+    function norm(s) { return (s || '').toUpperCase().replace(/\s+/g, ' '); }
+    function escHtml(s) {
+      return String(s)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function searchMaterial(query) {
+      hideError();
+      const q = norm(query);
+      if (!q) return;
+
+      const found = baseDados.find(m =>
+        norm(m.qr_raw) === q ||
+        norm(m.tag)     === q ||
+        norm(m.master_tag) === q
+      ) || baseDados.find(m =>
+        norm(m.qr_raw).includes(q) ||
+        norm(m.tag).includes(q)    ||
+        norm(m.master_tag).includes(q)
       );
 
-      if (!item) {
-        document.getElementById('resultado').style.display = 'none';
-        mostrarErro("Tag não encontrada: [" + codigoLido + "]");
-        return;
+      if (found) {
+        hideError();
+        renderResult(found);
+      } else {
+        hideResult();
+        showError(`No material found for "${query}". Check the tag and try again.`);
       }
+    }
 
-      document.getElementById('erro').style.display = 'none';
-      document.getElementById('res-origem').textContent = item.origem || 'Material Fabricado Identificado';
-      document.getElementById('res-projeto-local').textContent = "Projeto: " + item.projeto + " • Local: " + item.local;
+    // ── Render result ──
+    function renderResult(item) {
+      currentItem = item;
+      hideError();
+
+      // header
+      document.getElementById('res-tag').textContent        = item.tag;
+      document.getElementById('res-desc').textContent       = item.descricao;
       document.getElementById('res-master-tag').textContent = item.master_tag;
-      document.getElementById('res-tag').textContent = item.tag;
-      document.getElementById('res-iso').textContent = item.isometrico;
-      document.getElementById('res-rev').textContent = item.revisao;
-      document.getElementById('res-tipo').textContent = item.tipo_material;
-      document.getElementById('res-peso').textContent = item.peso;
-      document.getElementById('res-desc').textContent = item.descricao + " (" + item.categoria + ")";
+      document.getElementById('res-project').textContent    = item.projeto;
+      document.getElementById('res-local').textContent      = item.local;
+      document.getElementById('res-tipo').textContent       = item.tipo_material;
+      document.getElementById('res-peso').textContent       = item.peso;
+      document.getElementById('res-iso').textContent        = item.isometrico + ' · Rev. ' + item.revisao;
+      document.getElementById('res-origem').textContent     = item.origem;
 
-      const btnFotos = document.getElementById('btn-ver-fotos');
-      if (item.arquivo_fotos) {
-        btnFotos.href = "./fotos/" + item.arquivo_fotos;
-        btnFotos.style.display = 'flex';
+      // badge colour by category
+      const badge = document.getElementById('res-cat');
+      badge.textContent = item.categoria;
+      badge.className   = 'result-status-badge ' + (item.categoria.includes('A') ? 'catA' : 'catB');
+
+      // photos
+      const photoSection = document.getElementById('photos-section');
+      const photoGrid    = document.getElementById('photo-grid');
+      const fotos = Array.isArray(item.fotos) ? item.fotos : [];
+      lightboxPhotos = fotos;
+
+      if (fotos.length) {
+        photoSection.style.display = '';
+        photoGrid.innerHTML = fotos.map((f, i) => {
+          const url = './fotos/' + f;
+          return `
+            <div class="photo-thumb" onclick="openLightbox(${i})">
+              <img src="${escHtml(url)}" alt="Photo ${i+1}"
+                   onerror="this.parentElement.innerHTML = \`<div class=\\'photo-placeholder\\'><svg viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.5\\'><rect x=\\'3\\' y=\\'3\\' width=\\'18\\' height=\\'18\\' rx=\\'2\\'/><circle cx=\\'8.5\\' cy=\\'8.5\\' r=\\'1.5\\'/><polyline points=\\'21 15 16 10 5 21\\'/></svg><span>Photo ${i+1}</span></div>\`"
+              />
+              <div class="photo-overlay"><span>Photo ${i+1}</span></div>
+            </div>`;
+        }).join('');
       } else {
-        btnFotos.style.display = 'none';
+        photoSection.style.display = 'none';
       }
 
-      const btnPacking = document.getElementById('btn-packing');
-      if (item.packing_list) {
-        btnPacking.href = "./packing-lists/" + item.packing_list;
-        btnPacking.style.display = 'flex';
-      } else {
-        btnPacking.style.display = 'none';
+      // action buttons
+      const actionRow = document.getElementById('action-row');
+      const pls = Array.isArray(item.packing_lists) ? item.packing_lists : [];
+      let btns = '';
+
+      if (pls.length === 1) {
+        btns += `
+          <a href="./packing-lists/${escHtml(pls[0])}" target="_blank" class="btn btn-indigo btn-block">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 9 9 9 8 9"/>
+            </svg>
+            Open Packing List
+          </a>`;
+      } else if (pls.length > 1) {
+        btns += `
+          <button class="btn btn-indigo btn-block" onclick="openPLModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            Packing Lists (${pls.length} available)
+          </button>`;
       }
 
-      document.getElementById('resultado').style.display = 'block';
+      if (fotos.length) {
+        btns += `
+          <button class="btn btn-emerald btn-block" onclick="openLightbox(0)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            View All Photos (${fotos.length})
+          </button>`;
+      }
+
+      actionRow.innerHTML = btns || '<div style="font-size:12px;color:var(--wf-text-dim);text-align:center;padding:8px 0;">No documents attached</div>';
+
+      // show result, hide empty state
+      document.getElementById('empty-state').style.display   = 'none';
+      document.getElementById('result-section').style.display = '';
+      document.getElementById('result-section').classList.add('show');
+
+      // scroll to result
+      setTimeout(() => {
+        document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
     }
 
-    function mostrarErro(msg) {
-      const el = document.getElementById('erro');
-      el.textContent = msg;
-      el.style.display = 'block';
+    // ── Packing list modal ──
+    function openPLModal() {
+      if (!currentItem) return;
+      const pls = currentItem.packing_lists || [];
+      const opts = document.getElementById('pl-options');
+      document.getElementById('pl-modal-sub').textContent =
+        `"${currentItem.tag}" appears in ${pls.length} packing lists. Choose which one to open.`;
+
+      opts.innerHTML = pls.map(pl => `
+        <a href="./packing-lists/${escHtml(pl)}" target="_blank" class="pl-option" onclick="closePLModal()">
+          <div class="pl-option-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+          </div>
+          <div class="pl-option-info">
+            <div class="pl-option-name">${escHtml(pl)}</div>
+            <div class="pl-option-meta">Tap to open PDF</div>
+          </div>
+          <div class="pl-option-arrow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </a>`
+      ).join('');
+
+      document.getElementById('pl-modal').classList.add('show');
     }
+
+    function closePLModal(e) {
+      if (!e || e.target === document.getElementById('pl-modal')) {
+        document.getElementById('pl-modal').classList.remove('show');
+      }
+    }
+
+    // ── Lightbox ──
+    function openLightbox(index) {
+      lightboxIndex = index;
+      showLightboxPhoto();
+      document.getElementById('lightbox').classList.add('show');
+    }
+
+    function showLightboxPhoto() {
+      const f = lightboxPhotos[lightboxIndex];
+      const img = document.getElementById('lightbox-img');
+      img.src = './fotos/' + f;
+      img.alt = 'Photo ' + (lightboxIndex + 1);
+      document.getElementById('lightbox-caption').textContent =
+        `Photo ${lightboxIndex + 1} of ${lightboxPhotos.length} · ${f}`;
+      document.getElementById('lb-prev').disabled = lightboxIndex === 0;
+      document.getElementById('lb-next').disabled = lightboxIndex === lightboxPhotos.length - 1;
+    }
+
+    function lightboxNav(dir) {
+      const next = lightboxIndex + dir;
+      if (next >= 0 && next < lightboxPhotos.length) {
+        lightboxIndex = next;
+        showLightboxPhoto();
+      }
+    }
+
+    function closeLightbox(e) {
+      if (!e || e.target === document.getElementById('lightbox')) {
+        document.getElementById('lightbox').classList.remove('show');
+      }
+    }
+
+    // ── Error / hide helpers ──
+    function showError(msg) {
+      const el = document.getElementById('error-banner');
+      document.getElementById('error-text').textContent = msg;
+      el.classList.add('show');
+    }
+    function hideError() {
+      document.getElementById('error-banner').classList.remove('show');
+    }
+    function hideResult() {
+      document.getElementById('result-section').style.display = 'none';
+      document.getElementById('empty-state').style.display    = '';
+    }
+
+    // ── Keyboard shortcut: Escape closes modals ──
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        closePLModal();
+        stopScanner();
+      }
+    });
   </script>
 </body>
 </html>
