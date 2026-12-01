@@ -92,5 +92,59 @@
       "spool05-foto1.jpg"
     ],
     "packing_lists": ["PL-P84-001.pdf", "PL-P84-003.pdf"]
+  },
+  {
+    "qr_raw": "P84-M06-BG-B10-0213-004-001",
+    "origem": "Fabricated Identified Material",
+    "projeto": "PETROBRAS P84",
+    "local": "M06 / LVL 4",
+    "master_tag": "P84-M06-BG-B10-0213-004-001",
+    "tag": "M06_1\"-BG-B10-0213-NI_SPOOL06",
+    "isometrico": "I-IS-3010.2S-1416-200-S2N-1381",
+    "revisao": "0",
+    "tipo_material": "PIPING • CS",
+    "peso": "14.20 kg",
+    "categoria": "CAT B SPLIT SCOPE",
+    "descricao": "INERT GAS HEADER",
+    "fotos": [
+      "spool01-foto1.jpg"
+    ],
+    "packing_lists": ["PL-P84-001.pdf"]
+  },
+  {
+    "qr_raw": "P84-M07-FW-C20-0145-002-001",
+    "origem": "Fabricated Identified Material",
+    "projeto": "PETROBRAS P84",
+    "local": "M07 / LVL 2",
+    "master_tag": "P84-M07-FW-C20-0145-002-001",
+    "tag": "M07_2\"-FW-C20-0145-CS_SPOOL07",
+    "isometrico": "I-IS-3010.2S-1416-200-S2N-1396",
+    "revisao": "1",
+    "tipo_material": "PIPING • CS",
+    "peso": "18.40 kg",
+    "categoria": "CAT B",
+    "descricao": "FIRE WATER RING",
+    "fotos": [
+      "spool03-foto1.jpg"
+    ],
+    "packing_lists": ["PL-P84-002.pdf"]
+  },
+  {
+    "qr_raw": "P84-M08-PR-D05-0088-002-001",
+    "origem": "Fabricated Identified Material",
+    "projeto": "PETROBRAS P84",
+    "local": "M08 / LVL 1",
+    "master_tag": "P84-M08-PR-D05-0088-002-001",
+    "tag": "M08_6\"-PR-D05-0088-SS_SPOOL08",
+    "isometrico": "I-IS-3010.2S-1416-200-S2N-1402",
+    "revisao": "0",
+    "tipo_material": "PIPING • DUPLEX",
+    "peso": "42.10 kg",
+    "categoria": "CAT A CRITICAL",
+    "descricao": "MANIFOLD OUTLET",
+    "fotos": [
+      "spool04-foto1.jpg"
+    ],
+    "packing_lists": ["PL-P84-003.pdf"]
   }
 ]

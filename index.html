@@ -10,8 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- html5-qrcode — pinned version for reliability -->
+
+  <!-- QR Scanner (Live + Photo Fallback) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <!-- PDF.js for in-app Packing List rendering & yellow line highlighting -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
   <style>
     /* ══════════════════════════════════════════════
@@ -29,6 +34,7 @@
       --wf-cyan-glow:   rgba(14,165,233,0.15);
       --wf-emerald:     #10B981;
       --wf-amber:       #F59E0B;
+      --wf-yellow:      #FACC15;
       --wf-red:         #EF4444;
       --wf-indigo:      #6366F1;
       --wf-text:        #F1F5F9;
@@ -61,7 +67,7 @@
       position: sticky;
       top: 0;
       z-index: 100;
-      background: var(--wf-surface);
+      background: rgba(15, 23, 42, 0.94);
       border-bottom: 1px solid var(--wf-border);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
@@ -92,7 +98,7 @@
       flex-shrink: 0;
       box-shadow: var(--shadow-glow);
     }
-    .logo-icon svg { width: 20px; height: 20px; fill: white; }
+    .logo-icon svg { width: 20px; height: 20px; }
     .logo-text { line-height: 1.1; }
     .logo-text strong {
       display: block;
@@ -138,7 +144,7 @@
     main {
       max-width: 480px;
       margin: 0 auto;
-      padding: 20px 16px 100px;
+      padding: 20px 16px 32px;
     }
 
     /* ══ SECTION LABEL ══ */
@@ -169,6 +175,9 @@
       box-shadow: var(--shadow-card);
       margin-bottom: 16px;
     }
+    .card.card-search {
+      overflow: visible;
+    }
     .card-header {
       padding: 16px 18px 12px;
       border-bottom: 1px solid var(--wf-border);
@@ -186,7 +195,6 @@
       flex-shrink: 0;
     }
     .card-header-icon.cyan { background: var(--wf-cyan-glow); color: var(--wf-cyan); }
-    .card-header-icon.emerald { background: rgba(16,185,129,0.12); color: var(--wf-emerald); }
     .card-header-icon svg { width: 16px; height: 16px; }
     .card-header-title {
       font-size: 13px;
@@ -201,12 +209,10 @@
     .card-body { padding: 16px 18px; }
 
     /* ══ SEARCH ══ */
-    .search-wrap {
-      position: relative;
-    }
+    .search-wrap { position: relative; }
     .search-input-row {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
     }
     .input-icon-wrap {
@@ -229,7 +235,7 @@
       border: 1px solid var(--wf-border);
       color: var(--wf-text);
       border-radius: var(--radius-sm);
-      padding: 12px 14px 12px 38px;
+      padding: 13px 40px 13px 38px;
       font-size: 14px;
       font-family: 'Inter', sans-serif;
       outline: none;
@@ -240,33 +246,85 @@
       border-color: var(--wf-cyan);
       box-shadow: 0 0 0 3px var(--wf-cyan-glow);
     }
-
-    /* ══ SUGGESTIONS DROPDOWN ══ */
-    .suggestions-box {
+    .btn-clear-search {
       position: absolute;
-      top: calc(100% + 6px);
-      left: 0;
-      right: 0;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: var(--wf-surface3);
+      color: var(--wf-text-muted);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      transition: background var(--transition), color var(--transition);
+    }
+    .btn-clear-search.show { display: flex; }
+    .btn-clear-search:hover, .btn-clear-search:active {
+      background: var(--wf-border2);
+      color: var(--wf-text);
+    }
+
+    /* ══ SCROLLABLE SPOOL LIST ══ */
+    .suggestions-box {
+      position: relative;
+      margin-top: 10px;
       background: var(--wf-surface2);
-      border: 1px solid var(--wf-border);
+      border: 1px solid var(--wf-border2);
       border-radius: var(--radius-md);
-      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
-      z-index: 50;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
       overflow: hidden;
       display: none;
     }
     .suggestions-box.show { display: block; }
     .suggestion-header {
-      padding: 8px 14px;
+      padding: 9px 14px;
       font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       color: var(--wf-text-dim);
+      background: rgba(15,23,42,0.85);
       border-bottom: 1px solid var(--wf-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .suggestion-count {
+      color: var(--wf-cyan);
+      font-weight: 700;
+    }
+    #suggestions-list {
+      max-height: 310px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: var(--wf-cyan) rgba(15,23,42,0.4);
+    }
+    #suggestions-list::-webkit-scrollbar { width: 6px; }
+    #suggestions-list::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); }
+    #suggestions-list::-webkit-scrollbar-thumb {
+      background: var(--wf-border2);
+      border-radius: 3px;
+    }
+    .suggestion-footer-note {
+      padding: 8px 14px;
+      font-size: 11px;
+      color: var(--wf-text-muted);
+      background: rgba(15,23,42,0.6);
+      border-top: 1px solid var(--wf-border);
+      text-align: center;
     }
     .suggestion-item {
-      padding: 12px 14px;
+      padding: 13px 14px;
       cursor: pointer;
       transition: background var(--transition);
       border-bottom: 1px solid var(--wf-border);
@@ -281,30 +339,36 @@
       height: 8px;
       border-radius: 50%;
       background: var(--wf-cyan);
-      margin-top: 4px;
+      margin-top: 5px;
       flex-shrink: 0;
     }
     .suggestion-info { flex: 1; min-width: 0; }
     .suggestion-tag {
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
       color: var(--wf-text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
     }
     .suggestion-tag mark {
-      background: none;
+      background: rgba(14,165,233,0.22);
       color: var(--wf-cyan);
       font-weight: 700;
+      border-radius: 3px;
+      padding: 0 2px;
     }
-    .suggestion-desc {
+    .suggestion-sub {
       font-size: 11px;
       color: var(--wf-text-muted);
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+    .suggestion-master {
+      font-size: 10px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      color: var(--wf-text-dim);
       margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
     }
     .suggestion-proj {
       font-size: 10px;
@@ -313,9 +377,10 @@
       background: var(--wf-surface3);
       border: 1px solid var(--wf-border);
       border-radius: 4px;
-      padding: 2px 6px;
+      padding: 3px 6px;
       white-space: nowrap;
       flex-shrink: 0;
+      margin-top: 1px;
     }
 
     /* ══ BUTTONS ══ */
@@ -332,6 +397,7 @@
       transition: all var(--transition);
       white-space: nowrap;
       text-decoration: none;
+      min-height: 46px;
       -webkit-user-select: none;
       user-select: none;
     }
@@ -339,7 +405,7 @@
     .btn-cyan {
       background: var(--wf-cyan);
       color: #fff;
-      padding: 12px 18px;
+      padding: 12px 16px;
       font-size: 13px;
     }
     .btn-cyan:hover, .btn-cyan:active { background: var(--wf-cyan-dark); transform: translateY(-1px); }
@@ -355,6 +421,11 @@
       color: var(--wf-text);
       background: var(--wf-surface2);
     }
+    .btn-outline.active-toggle {
+      border-color: var(--wf-amber);
+      color: var(--wf-amber);
+      background: rgba(245,158,11,0.12);
+    }
     .btn-emerald {
       background: rgba(16,185,129,0.12);
       color: var(--wf-emerald);
@@ -367,14 +438,14 @@
       transform: translateY(-1px);
     }
     .btn-indigo {
-      background: rgba(99,102,241,0.12);
-      color: var(--wf-indigo);
-      border: 1px solid rgba(99,102,241,0.3);
+      background: rgba(99,102,241,0.15);
+      color: #A5B4FC;
+      border: 1px solid rgba(99,102,241,0.4);
       padding: 12px 18px;
       font-size: 13px;
     }
     .btn-indigo:hover, .btn-indigo:active {
-      background: rgba(99,102,241,0.22);
+      background: rgba(99,102,241,0.25);
       transform: translateY(-1px);
     }
     .btn-block { width: 100%; }
@@ -393,7 +464,6 @@
       border: 2px solid var(--wf-cyan);
       box-shadow: var(--shadow-glow);
     }
-    /* Override html5-qrcode default styles */
     #reader video { width: 100% !important; border-radius: var(--radius-sm); }
     #reader img { display: none !important; }
     #reader__scan_region { border-radius: var(--radius-sm); }
@@ -409,6 +479,7 @@
       margin-top: 10px;
       font-size: 12px;
       color: var(--wf-cyan);
+      line-height: 1.4;
     }
 
     .camera-btn-row {
@@ -416,11 +487,41 @@
       grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
+    .scanner-tools-row {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .scanner-tools-row.show { display: grid; }
+    .scanner-status {
+      font-size: 11px;
+      color: var(--wf-text-muted);
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* ══ SCAN BADGE / BANNER ══ */
+    .scan-banner {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.3);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      color: var(--wf-emerald);
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+    .scan-banner.show { display: flex; }
 
     /* ══ ERROR BANNER ══ */
     .error-banner {
       display: none;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
       background: rgba(239,68,68,0.1);
       border: 1px solid rgba(239,68,68,0.3);
@@ -430,9 +531,10 @@
       font-size: 13px;
       font-weight: 500;
       margin-bottom: 16px;
+      overflow-wrap: anywhere;
     }
     .error-banner.show { display: flex; }
-    .error-banner svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .error-banner svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; }
 
     /* ══ SCAN SUCCESS FLASH ══ */
     @keyframes scanFlash {
@@ -469,11 +571,11 @@
     .result-icon-wrap svg { width: 24px; height: 24px; }
     .result-title-block { flex: 1; min-width: 0; }
     .result-tag {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--wf-text);
-      word-break: break-all;
-      line-height: 1.3;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
     }
     .result-desc-line {
       font-size: 12px;
@@ -566,19 +668,6 @@
     }
     .photo-thumb:hover .photo-overlay { opacity: 1; }
     .photo-overlay span { font-size: 10px; color: #fff; font-weight: 600; }
-    /* placeholder for missing images */
-    .photo-placeholder {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      color: var(--wf-text-dim);
-    }
-    .photo-placeholder svg { width: 28px; height: 28px; }
-    .photo-placeholder span { font-size: 10px; font-weight: 600; }
 
     /* ══ ACTION BUTTONS ROW ══ */
     .action-row {
@@ -644,9 +733,7 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      transition: all var(--transition);
     }
-    .lightbox-nav button:hover { background: var(--wf-surface3); }
 
     /* ══ MODAL (PACKING LIST PICKER) ══ */
     .modal-backdrop {
@@ -693,6 +780,7 @@
       margin-bottom: 20px;
     }
     .pl-option {
+      width: 100%;
       display: flex;
       align-items: center;
       gap: 14px;
@@ -701,14 +789,14 @@
       border: 1px solid var(--wf-border);
       border-radius: var(--radius-md);
       cursor: pointer;
-      text-decoration: none;
+      text-align: left;
       transition: all var(--transition);
       margin-bottom: 10px;
+      font-family: 'Inter', sans-serif;
     }
     .pl-option:hover, .pl-option:active {
       border-color: var(--wf-cyan);
       background: var(--wf-cyan-glow);
-      transform: translateY(-1px);
     }
     .pl-option-icon {
       width: 40px;
@@ -719,7 +807,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--wf-indigo);
+      color: #A5B4FC;
       flex-shrink: 0;
     }
     .pl-option-icon svg { width: 20px; height: 20px; }
@@ -742,14 +830,176 @@
       cursor: pointer;
       text-align: center;
       margin-top: 4px;
-      transition: all var(--transition);
     }
-    .modal-cancel:hover { background: var(--wf-surface2); color: var(--wf-text); }
+
+    /* ══ IN-APP PACKING LIST PDF VIEWER ══ */
+    .pdf-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: var(--wf-bg);
+      flex-direction: column;
+    }
+    .pdf-modal.show { display: flex; }
+    .pdf-toolbar {
+      background: var(--wf-surface);
+      border-bottom: 1px solid var(--wf-border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .pdf-toolbar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pdf-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .pdf-close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--wf-border);
+      background: var(--wf-surface2);
+      color: var(--wf-text);
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pdf-doc-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--wf-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pdf-doc-sub {
+      font-size: 10px;
+      color: var(--wf-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pdf-raw-link {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--wf-cyan);
+      text-decoration: none;
+      border: 1px solid rgba(14,165,233,0.35);
+      background: var(--wf-cyan-glow);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pdf-toolbar-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pdf-match-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(250, 204, 21, 0.16);
+      color: var(--wf-yellow);
+      border: 1px solid rgba(250, 204, 21, 0.4);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pdf-match-pill.warn {
+      background: rgba(148,163,184,0.12);
+      color: var(--wf-text-muted);
+      border-color: var(--wf-border);
+    }
+    .pdf-nav-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .pdf-nav-btn {
+      background: var(--wf-surface2);
+      border: 1px solid var(--wf-border);
+      color: var(--wf-text);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pdf-nav-btn:disabled { opacity: 0.4; cursor: default; }
+
+    .pdf-pages-container {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 10px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .pdf-page-wrap {
+      position: relative;
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      overflow: hidden;
+      max-width: 100%;
+    }
+    .pdf-page-wrap canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .pdf-highlight-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .pdf-highlight-band {
+      position: absolute;
+      background: rgba(250, 204, 21, 0.42);
+      border: 2px solid #EAB308;
+      border-radius: 4px;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
+      animation: highlightPulse 1.5s ease-in-out 2;
+    }
+    .pdf-highlight-band.active {
+      background: rgba(250, 204, 21, 0.55);
+      border-color: #FACC15;
+    }
+    @keyframes highlightPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(250, 204, 21, 0.5); }
+      50%      { box-shadow: 0 0 24px rgba(250, 204, 21, 0.95); }
+    }
+    .pdf-loading {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--wf-text-muted);
+      font-size: 13px;
+    }
 
     /* ══ EMPTY STATE ══ */
     .empty-state {
       text-align: center;
-      padding: 48px 20px;
+      padding: 44px 20px;
       color: var(--wf-text-dim);
     }
     .empty-state svg { width: 48px; height: 48px; margin: 0 auto 16px; opacity: 0.4; }
@@ -758,12 +1008,7 @@
 
     /* ══ FOOTER ══ */
     .footer {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 12px 16px 20px;
-      background: linear-gradient(to top, var(--wf-bg) 60%, transparent);
+      padding: 20px 16px 28px;
       display: flex;
       justify-content: center;
     }
@@ -779,17 +1024,14 @@
     }
     .footer-inner strong { color: var(--wf-cyan); font-weight: 700; }
 
-    /* ══ SCROLL TO TOP / ANIMATE IN ══ */
     @keyframes fadeSlideUp {
       from { opacity: 0; transform: translateY(16px); }
       to   { opacity: 1; transform: translateY(0); }
     }
     .animate-in { animation: fadeSlideUp 0.3s ease both; }
 
-    /* ══ RESPONSIVE ADJUSTMENTS ══ */
     @media (max-width: 360px) {
       .data-grid { grid-template-columns: 1fr; }
-      .photo-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -800,7 +1042,6 @@
     <div class="header-inner">
       <div class="logo">
         <div class="logo-icon">
-          <!-- Wareflow-style warehouse icon -->
           <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path d="M1 11L12 2l11 9v11a1 1 0 01-1 1H2a1 1 0 01-1-1V11z" stroke="white" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
             <path d="M9 22V12h6v10" stroke="white" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
@@ -820,7 +1061,7 @@
 
     <!-- SEARCH SECTION -->
     <p class="section-label">Material Lookup</p>
-    <div class="card">
+    <div class="card card-search">
       <div class="card-header">
         <div class="card-header-icon cyan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -829,7 +1070,7 @@
         </div>
         <div>
           <div class="card-header-title">Search Material</div>
-          <div class="card-header-sub">Tag, Master Tag or scan QR Code</div>
+          <div class="card-header-sub">Tag, Master Tag, Isometric or scan QR Code</div>
         </div>
       </div>
       <div class="card-body">
@@ -843,23 +1084,30 @@
                 type="text"
                 id="input-search"
                 class="search-input"
-                placeholder="e.g. M06_1&quot;-BG-B10..."
+                placeholder="Search Tag, e.g. SPOOL01..."
                 autocomplete="off"
                 autocorrect="off"
+                autocapitalize="characters"
                 spellcheck="false"
               />
+              <button type="button" id="btn-clear-search" class="btn-clear-search" onclick="clearSearch()" aria-label="Clear search">✕</button>
             </div>
           </div>
-          <!-- Suggestions dropdown -->
+
+          <!-- Scrollable Spool List -->
           <div id="suggestions-box" class="suggestions-box">
-            <div class="suggestion-header">Matching Tags</div>
+            <div class="suggestion-header">
+              <span>Matching Spools</span>
+              <span id="suggestion-count" class="suggestion-count">0 found</span>
+            </div>
             <div id="suggestions-list"></div>
+            <div id="suggestion-footer" class="suggestion-footer-note" style="display:none;"></div>
           </div>
         </div>
 
         <!-- Camera buttons -->
         <div style="margin-top:12px;" class="camera-btn-row">
-          <button class="btn btn-cyan" id="btn-scan" onclick="toggleScanner()">
+          <button type="button" class="btn btn-cyan" id="btn-scan" onclick="toggleScanner()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/>
               <rect x="3" y="16" width="5" height="5" rx="1"/>
@@ -867,23 +1115,53 @@
             </svg>
             Scan QR Code
           </button>
-          <button class="btn btn-outline" id="btn-stop-scan" onclick="stopScanner()" style="display:none;">
+          <button type="button" class="btn btn-outline" id="btn-scan-photo" onclick="triggerPhotoScan()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            Scan Photo
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-stop-scan" onclick="stopScanner()" style="display:none;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
             </svg>
             Stop Camera
           </button>
         </div>
+        <div id="scanner-tools-row" class="scanner-tools-row">
+          <button type="button" class="btn btn-outline" id="btn-torch" onclick="toggleTorch()" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+            Flashlight
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-switch-cam" onclick="switchCamera()" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            Switch Lens
+          </button>
+        </div>
+        <input type="file" id="qr-file-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoFile(event)" />
 
         <!-- Scanner viewport -->
         <div id="scanner-container" class="scanner-container">
           <div id="reader"></div>
           <div class="scanner-hint">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            Point the camera at the QR Code label on the material
+            Hold 15–20 cm from the yellow label. If blurry, tap "Switch Lens" or "Scan Photo".
           </div>
+          <div id="scanner-status" class="scanner-status">Initializing camera...</div>
         </div>
       </div>
+    </div>
+
+    <!-- SCAN SUCCESS BANNER -->
+    <div id="scan-banner" class="scan-banner">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      <span id="scan-banner-text"></span>
     </div>
 
     <!-- ERROR BANNER -->
@@ -900,7 +1178,6 @@
       <div class="card animate-in">
         <div class="card-body">
 
-          <!-- Result header -->
           <div class="result-header">
             <div class="result-icon-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -915,7 +1192,6 @@
             </div>
           </div>
 
-          <!-- Data grid -->
           <div class="data-grid">
             <div class="data-cell full">
               <div class="data-cell-label">Master Tag</div>
@@ -951,22 +1227,20 @@
           <div id="photos-section" style="display:none;">
             <div class="data-cell-label" style="margin-bottom:10px;">
               <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.7px;color:var(--wf-text-dim);">
-                📷 Photos
+                Photos
               </span>
             </div>
             <div class="photo-grid" id="photo-grid"></div>
           </div>
 
           <!-- Action buttons -->
-          <div class="action-row" id="action-row">
-            <!-- Rendered dynamically -->
-          </div>
+          <div class="action-row" id="action-row"></div>
 
         </div>
       </div>
     </div>
 
-    <!-- EMPTY STATE (shown before first search) -->
+    <!-- EMPTY STATE -->
     <div id="empty-state" class="empty-state">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <rect x="2" y="3" width="20" height="14" rx="2"/>
@@ -974,7 +1248,7 @@
         <line x1="12" y1="17" x2="12" y2="21"/>
       </svg>
       <h3>No Material Selected</h3>
-      <p>Search by Tag or Master Tag above,<br/>or tap <strong>Scan QR Code</strong> to use your camera.</p>
+      <p>Type any part of a Tag above to browse the spool list,<br/>or tap <strong>Scan QR Code</strong> / <strong>Scan Photo</strong>.</p>
     </div>
 
   </main>
@@ -985,19 +1259,45 @@
     <img id="lightbox-img" src="" alt="" />
     <div id="lightbox-caption" class="lightbox-caption"></div>
     <div class="lightbox-nav">
-      <button onclick="lightboxNav(-1)" id="lb-prev">← Prev</button>
-      <button onclick="lightboxNav(1)"  id="lb-next">Next →</button>
+      <button type="button" onclick="lightboxNav(-1)" id="lb-prev">← Prev</button>
+      <button type="button" onclick="lightboxNav(1)"  id="lb-next">Next →</button>
     </div>
   </div>
 
-  <!-- ══ PACKING LIST MODAL ══ -->
+  <!-- ══ PACKING LIST PICKER MODAL ══ -->
   <div id="pl-modal" class="modal-backdrop" onclick="closePLModal(event)">
     <div class="modal-sheet">
       <div class="modal-drag"></div>
       <div class="modal-title">Select Packing List</div>
       <div class="modal-sub" id="pl-modal-sub">This material appears in multiple packing lists. Choose which one to open.</div>
       <div id="pl-options"></div>
-      <button class="modal-cancel" onclick="closePLModal()">Cancel</button>
+      <button type="button" class="modal-cancel" onclick="closePLModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ══ IN-APP PACKING LIST VIEWER (WITH YELLOW HIGHLIGHT) ══ -->
+  <div id="pdf-viewer-modal" class="pdf-modal" role="dialog" aria-modal="true">
+    <div class="pdf-toolbar">
+      <div class="pdf-toolbar-top">
+        <div class="pdf-title-wrap">
+          <button type="button" class="pdf-close-btn" onclick="closePdfViewer()" aria-label="Close Packing List">✕</button>
+          <div style="min-width:0;">
+            <div class="pdf-doc-name" id="pdf-doc-name">Packing List</div>
+            <div class="pdf-doc-sub" id="pdf-doc-sub">Highlighting material line...</div>
+          </div>
+        </div>
+        <a id="pdf-raw-link" class="pdf-raw-link" href="#" target="_blank" rel="noopener">Raw PDF ↗</a>
+      </div>
+      <div class="pdf-toolbar-status">
+        <div id="pdf-match-pill" class="pdf-match-pill warn">Searching PDF...</div>
+        <div class="pdf-nav-btns" id="pdf-nav-btns" style="display:none;">
+          <button type="button" class="pdf-nav-btn" id="pdf-prev-match" onclick="jumpMatch(-1)">↑</button>
+          <button type="button" class="pdf-nav-btn" id="pdf-next-match" onclick="jumpMatch(1)">↓</button>
+        </div>
+      </div>
+    </div>
+    <div id="pdf-pages-container" class="pdf-pages-container">
+      <div class="pdf-loading">Loading Packing List...</div>
     </div>
   </div>
 
@@ -1009,19 +1309,29 @@
     </div>
   </footer>
 
-
   <script>
     // ════════════════════════════════════════════
     //  WAREFLOW · Material Receiving System
-    //  v2.0 · Singapore Field Operations
+    //  v3.0 · Singapore Field Operations
     // ════════════════════════════════════════════
 
-    let baseDados     = [];
-    let html5QrCode   = null;
-    let scannerActive = false;
-    let currentItem   = null;
-    let lightboxPhotos= [];
-    let lightboxIndex = 0;
+    let baseDados       = [];
+    let html5QrCode     = null;
+    let scannerActive   = false;
+    let scanLock        = false;
+    let rearCameras     = [];
+    let rearCamIndex    = 0;
+    let torchOn         = false;
+    let currentItem     = null;
+    let lightboxPhotos  = [];
+    let lightboxIndex   = 0;
+    let pdfMatchEls     = [];
+    let pdfMatchIdx     = 0;
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
 
     // ── Service Worker ──
     if ('serviceWorker' in navigator) {
@@ -1034,67 +1344,116 @@
 
     function setBadge(ok) {
       const el = document.getElementById('status-sw');
-      if (ok) {
-        el.textContent = 'Offline Ready';
-        el.className   = 'badge-sw';
-      } else {
-        el.textContent = 'Online Only';
-        el.className   = 'badge-sw offline';
-      }
+      el.textContent = ok ? 'Offline Ready' : 'Online Only';
+      el.className   = ok ? 'badge-sw' : 'badge-sw offline';
     }
 
     // ── Load data ──
     fetch('./dados.json')
       .then(r => r.json())
-      .then(d => { baseDados = d; })
+      .then(d => { baseDados = Array.isArray(d) ? d : []; })
       .catch(() => console.warn('Could not load dados.json'));
 
-    // ── Search input live suggestions ──
-    const inputEl        = document.getElementById('input-search');
-    const suggestionsBox = document.getElementById('suggestions-box');
-    const suggestionsList= document.getElementById('suggestions-list');
+    // ── Search input & scrollable suggestions ──
+    const inputEl         = document.getElementById('input-search');
+    const clearBtn        = document.getElementById('btn-clear-search');
+    const suggestionsBox  = document.getElementById('suggestions-box');
+    const suggestionsList = document.getElementById('suggestions-list');
+    const suggestionCount = document.getElementById('suggestion-count');
+    const suggestionFooter= document.getElementById('suggestion-footer');
 
     inputEl.addEventListener('input', onSearchInput);
+    inputEl.addEventListener('focus', () => {
+      if (inputEl.value.trim().length >= 1) onSearchInput();
+    });
     inputEl.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { hideSuggestions(); searchMaterial(inputEl.value.trim()); }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        hideSuggestions();
+        searchMaterial(inputEl.value.trim());
+      }
       if (e.key === 'Escape') { hideSuggestions(); }
     });
 
-    // Close suggestions on outside click
     document.addEventListener('click', e => {
       if (!e.target.closest('.search-wrap')) hideSuggestions();
     });
 
+    // ── Hardware PDA / Keyboard-Wedge Scanner Support ──
+    let wedgeBuffer = '';
+    let wedgeLastTs = 0;
+    document.addEventListener('keydown', e => {
+      if (document.activeElement === inputEl) return;
+      if (document.getElementById('pdf-viewer-modal').classList.contains('show')) return;
+      const now = Date.now();
+      if (now - wedgeLastTs > 90) wedgeBuffer = '';
+      wedgeLastTs = now;
+
+      if (e.key === 'Enter' && wedgeBuffer.length >= 5) {
+        e.preventDefault();
+        const scanned = wedgeBuffer.trim();
+        wedgeBuffer = '';
+        handleScan(scanned);
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        wedgeBuffer += e.key;
+      }
+    });
+
+    function clearSearch() {
+      inputEl.value = '';
+      clearBtn.classList.remove('show');
+      hideSuggestions();
+      hideError();
+      hideScanBanner();
+      inputEl.focus();
+    }
+
     function onSearchInput() {
-      const q = inputEl.value.trim().toUpperCase();
-      if (q.length < 2) { hideSuggestions(); return; }
+      const raw = inputEl.value;
+      clearBtn.classList.toggle('show', raw.length > 0);
+      const q = norm(raw);
+      if (q.length < 1) { hideSuggestions(); return; }
 
-      const matches = baseDados.filter(m =>
-        norm(m.tag).includes(q) ||
-        norm(m.master_tag).includes(q) ||
-        norm(m.qr_raw).includes(q) ||
-        norm(m.descricao).includes(q)
-      ).slice(0, 6);
+      const tokens = extractSearchTokens(raw);
+      const allMatches = baseDados.filter(m => matchesItemPartial(m, q, tokens));
 
-      if (!matches.length) { hideSuggestions(); return; }
+      if (!allMatches.length) {
+        hideSuggestions();
+        return;
+      }
 
-      suggestionsList.innerHTML = matches.map(m => {
+      const MAX_SHOW = 50;
+      const visible = allMatches.slice(0, MAX_SHOW);
+      suggestionCount.textContent = `${allMatches.length} found`;
+
+      suggestionsList.innerHTML = visible.map(m => {
         const hl = highlightMatch(m.tag, q);
         return `
           <div class="suggestion-item" onclick="selectSuggestion('${escHtml(m.qr_raw)}')">
             <div class="suggestion-dot"></div>
             <div class="suggestion-info">
               <div class="suggestion-tag">${hl}</div>
-              <div class="suggestion-desc">${escHtml(m.descricao)} · ${escHtml(m.local)}</div>
+              <div class="suggestion-sub">${escHtml(m.descricao)} · ${escHtml(m.local)}</div>
+              <div class="suggestion-master">${escHtml(m.master_tag)}</div>
             </div>
             <div class="suggestion-proj">${escHtml(m.tipo_material)}</div>
           </div>`;
       }).join('');
 
+      if (allMatches.length > MAX_SHOW) {
+        suggestionFooter.textContent = `Showing first ${MAX_SHOW} of ${allMatches.length} spools — type more to narrow`;
+        suggestionFooter.style.display = 'block';
+      } else {
+        suggestionFooter.style.display = 'none';
+      }
+
       suggestionsBox.classList.add('show');
     }
 
     function highlightMatch(text, q) {
+      if (!q) return escHtml(text);
       const idx = text.toUpperCase().indexOf(q);
       if (idx === -1) return escHtml(text);
       return escHtml(text.slice(0, idx))
@@ -1106,100 +1465,331 @@
 
     function selectSuggestion(qrRaw) {
       hideSuggestions();
+      hideScanBanner();
       const m = baseDados.find(x => x.qr_raw === qrRaw);
-      if (m) { inputEl.value = m.tag; renderResult(m); }
+      if (m) {
+        inputEl.value = m.tag;
+        clearBtn.classList.add('show');
+        renderResult(m);
+      }
     }
 
-    // ── QR Scanner ──
+    // ── QR Scanner (Live Camera) ──
     function toggleScanner() {
       if (scannerActive) stopScanner();
       else startScanner();
     }
 
-    function startScanner() {
+    function setScannerStatus(msg) {
+      const el = document.getElementById('scanner-status');
+      if (el) el.textContent = msg;
+    }
+
+    async function startScanner(specificCameraId = null) {
+      hideError();
+      hideSuggestions();
+      scanLock = false;
+      torchOn = false;
+
       const container = document.getElementById('scanner-container');
       container.classList.add('active');
-      document.getElementById('btn-scan').style.display  = 'none';
+      document.getElementById('btn-scan').style.display      = 'none';
       document.getElementById('btn-stop-scan').style.display = '';
+      setScannerStatus('Starting rear camera...');
 
-      html5QrCode = new Html5Qrcode('reader');
-      Html5Qrcode.getCameras()
-        .then(cameras => {
-          if (!cameras || !cameras.length) throw new Error('No camera found');
-          // prefer rear camera
-          const cam = cameras.find(c =>
-            c.label.toLowerCase().includes('back') ||
-            c.label.toLowerCase().includes('rear') ||
-            c.label.toLowerCase().includes('environment')
-          ) || cameras[cameras.length - 1];
+      try {
+        if (html5QrCode) {
+          await safeStopHtml5Qr();
+        }
 
-          return html5QrCode.start(
-            cam.id,
-            { fps: 10, qrbox: { width: 240, height: 240 } },
-            (decodedText) => {
-              handleScan(decodedText);
-            },
-            null /* ignore verbose errors */
-          );
-        })
-        .then(() => { scannerActive = true; })
-        .catch(err => {
-          console.error('Camera error:', err);
-          showError('Camera access denied or unavailable. Please allow camera permission and try again.');
-          stopScanner();
+        const formats = window.Html5QrcodeSupportedFormats
+          ? [Html5QrcodeSupportedFormats.QR_CODE]
+          : undefined;
+
+        html5QrCode = new Html5Qrcode('reader', {
+          formatsToSupport: formats,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
         });
-    }
 
-    function stopScanner() {
-      document.getElementById('scanner-container').classList.remove('active');
-      document.getElementById('btn-scan').style.display  = '';
-      document.getElementById('btn-stop-scan').style.display = 'none';
+        const cameraArg = specificCameraId
+          ? specificCameraId
+          : { facingMode: 'environment' };
 
-      if (html5QrCode && scannerActive) {
-        html5QrCode.stop().catch(() => {});
-        html5QrCode.clear();
+        const config = {
+          fps: 15,
+          qrbox: (vw, vh) => {
+            const side = Math.max(180, Math.floor(Math.min(vw, vh) * 0.76));
+            return { width: side, height: side };
+          },
+          videoConstraints: specificCameraId
+            ? { deviceId: { exact: specificCameraId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        };
+
+        await html5QrCode.start(
+          cameraArg,
+          config,
+          (decodedText) => {
+            if (scanLock) return;
+            scanLock = true;
+            handleScan(decodedText);
+          },
+          () => {} // ignore per-frame miss noise
+        );
+
+        scannerActive = true;
+        setScannerStatus('Camera active · Aim at QR Code');
+        configureCameraTools();
+      } catch (err) {
+        console.error('Camera start error:', err);
+        showError('Could not start camera. Check browser camera permission or tap "Scan Photo".');
+        await stopScanner();
       }
-      html5QrCode   = null;
-      scannerActive = false;
     }
 
-    function handleScan(text) {
-      stopScanner();
-      inputEl.value = text;
+    async function configureCameraTools() {
+      const toolsRow = document.getElementById('scanner-tools-row');
+      const torchBtn = document.getElementById('btn-torch');
+      const switchBtn= document.getElementById('btn-switch-cam');
+      let showRow = false;
+
+      // Check torch capability
+      try {
+        const video = document.querySelector('#reader video');
+        const track = video && video.srcObject && video.srcObject.getVideoTracks()[0];
+        const caps  = track && track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) {
+          torchBtn.style.display = '';
+          torchBtn.classList.remove('active-toggle');
+          showRow = true;
+        } else {
+          torchBtn.style.display = 'none';
+        }
+      } catch (_) {
+        torchBtn.style.display = 'none';
+      }
+
+      // Discover multiple rear lenses (e.g., Samsung Galaxy main vs ultra-wide)
+      try {
+        const cams = await Html5Qrcode.getCameras();
+        const backs = (cams || []).filter(c => {
+          const lbl = (c.label || '').toLowerCase();
+          return !lbl.includes('front') && !lbl.includes('user');
+        });
+        if (backs.length > 1) {
+          rearCameras = backs;
+          switchBtn.style.display = '';
+          showRow = true;
+        } else {
+          switchBtn.style.display = 'none';
+        }
+      } catch (_) {
+        switchBtn.style.display = 'none';
+      }
+
+      toolsRow.classList.toggle('show', showRow);
+    }
+
+    async function toggleTorch() {
+      try {
+        const video = document.querySelector('#reader video');
+        const track = video && video.srcObject && video.srcObject.getVideoTracks()[0];
+        if (!track) return;
+        torchOn = !torchOn;
+        await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        document.getElementById('btn-torch').classList.toggle('active-toggle', torchOn);
+      } catch (err) {
+        console.warn('Torch unavailable:', err);
+      }
+    }
+
+    async function switchCamera() {
+      if (!rearCameras.length) return;
+      rearCamIndex = (rearCamIndex + 1) % rearCameras.length;
+      const nextCam = rearCameras[rearCamIndex];
+      await startScanner(nextCam.id);
+      setScannerStatus(`Lens ${rearCamIndex + 1}/${rearCameras.length} active`);
+    }
+
+    async function safeStopHtml5Qr() {
+      if (!html5QrCode) return;
+      const instance = html5QrCode;
+      html5QrCode = null;
+      try {
+        await instance.stop();
+      } catch (_) {}
+      try {
+        instance.clear();
+      } catch (_) {}
+    }
+
+    async function stopScanner() {
+      scannerActive = false;
+      torchOn = false;
+      document.getElementById('scanner-container').classList.remove('active');
+      document.getElementById('scanner-tools-row').classList.remove('show');
+      document.getElementById('btn-scan').style.display      = '';
+      document.getElementById('btn-stop-scan').style.display = 'none';
+      await safeStopHtml5Qr();
+    }
+
+    // ── Photo Scan Fallback (uses html5-qrcode + jsQR) ──
+    function triggerPhotoScan() {
+      const fi = document.getElementById('qr-file-input');
+      fi.value = '';
+      fi.click();
+    }
+
+    async function handlePhotoFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      hideError();
+
+      if (scannerActive) await stopScanner();
+
+      // 1) Try html5-qrcode scanFile
+      try {
+        const temp = new Html5Qrcode('reader', { verbose: false });
+        const decoded = await temp.scanFile(file, false);
+        try { temp.clear(); } catch (_) {}
+        if (decoded) {
+          handleScan(decoded);
+          return;
+        }
+      } catch (_) {}
+
+      // 2) Fallback: jsQR on downscaled canvas
+      try {
+        const decoded = await decodeWithJsQR(file);
+        if (decoded) {
+          handleScan(decoded);
+          return;
+        }
+      } catch (_) {}
+
+      showError('Could not read QR code from photo. Try getting closer with better focus and lighting.');
+    }
+
+    async function decodeWithJsQR(file) {
+      if (!window.jsQR) return null;
+      const bmp = await createImageBitmap(file);
+      const maxDim = 1400;
+      const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+      const w = Math.round(bmp.width * scale);
+      const h = Math.round(bmp.height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const res = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
+      return res ? res.data : null;
+    }
+
+    // ── Handle successful QR read (ALWAYS updates search bar first!) ──
+    function handleScan(rawText) {
+      const cleaned = String(rawText || '').trim();
+      if (!cleaned) return;
+
+      // Update search bar immediately BEFORE stopping camera
+      inputEl.value = cleaned;
+      clearBtn.classList.add('show');
+      hideSuggestions();
+
       document.body.classList.add('scan-flash');
       setTimeout(() => document.body.classList.remove('scan-flash'), 600);
-      searchMaterial(text);
+
+      // Stop camera cleanly in background
+      stopScanner();
+
+      // Perform lookup
+      searchMaterial(cleaned, true);
     }
 
-    // ── Core search ──
-    function norm(s) { return (s || '').toUpperCase().replace(/\s+/g, ' '); }
+    // ── Normalization & Smart Multi-Field QR Matching ──
+    function norm(s) {
+      return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    }
+
+    function extractSearchTokens(raw) {
+      // Handles real Seatrium QR payloads like:
+      // "P84-M06-BG-B10-0213-001-001 ; M06_LVL 4 ; I-IS-3010.2S-1416-200-S2N-1379 _0"
+      return String(raw || '')
+        .split(/[;|\r\n,]+/)
+        .map(t => norm(t))
+        .filter(Boolean);
+    }
+
+    function matchesItemPartial(m, q, tokens) {
+      const fields = [norm(m.tag), norm(m.master_tag), norm(m.qr_raw), norm(m.isometrico), norm(m.descricao)];
+      if (fields.some(f => f && f.includes(q))) return true;
+      return tokens.some(tok =>
+        tok.length >= 2 && (
+          fields.some(f => f && (f.includes(tok) || (tok.length >= 6 && tok.includes(f))))
+        )
+      );
+    }
+
+    function findBestMaterial(query) {
+      const q = norm(query);
+      if (!q) return null;
+      const tokens = extractSearchTokens(query);
+
+      // 1. Exact match on full query or any split token (e.g. token[0] == master_tag)
+      let found = baseDados.find(m => {
+        const ids = [norm(m.qr_raw), norm(m.master_tag), norm(m.tag)].filter(Boolean);
+        return ids.includes(q) || tokens.some(tok => ids.includes(tok));
+      });
+      if (found) return found;
+
+      // 2. Scanned QR payload CONTAINS the material's master_tag / tag / qr_raw
+      found = baseDados.find(m => {
+        const ids = [norm(m.master_tag), norm(m.tag), norm(m.qr_raw)].filter(x => x.length >= 6);
+        return ids.some(id => q.includes(id));
+      });
+      if (found) return found;
+
+      // 3. Forward partial match (manual partial typing)
+      found = baseDados.find(m =>
+        norm(m.tag).includes(q) ||
+        norm(m.master_tag).includes(q) ||
+        norm(m.qr_raw).includes(q) ||
+        norm(m.isometrico).includes(q)
+      );
+      return found || null;
+    }
+
     function escHtml(s) {
-      return String(s)
+      return String(s ?? '')
         .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
         .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     }
 
-    function searchMaterial(query) {
+    function searchMaterial(query, fromScan = false) {
       hideError();
-      const q = norm(query);
-      if (!q) return;
+      const cleaned = String(query || '').trim();
+      if (!cleaned) return;
 
-      const found = baseDados.find(m =>
-        norm(m.qr_raw) === q ||
-        norm(m.tag)     === q ||
-        norm(m.master_tag) === q
-      ) || baseDados.find(m =>
-        norm(m.qr_raw).includes(q) ||
-        norm(m.tag).includes(q)    ||
-        norm(m.master_tag).includes(q)
-      );
-
+      const found = findBestMaterial(cleaned);
       if (found) {
-        hideError();
+        if (fromScan) {
+          inputEl.value = found.tag;
+          clearBtn.classList.add('show');
+          showScanBanner(`QR Scanned: ${cleaned}`);
+        } else {
+          hideScanBanner();
+        }
         renderResult(found);
       } else {
+        hideScanBanner();
         hideResult();
-        showError(`No material found for "${query}". Check the tag and try again.`);
+        showError(
+          fromScan
+            ? `QR code read ("${cleaned}"), but no matching material was found in dados.json.`
+            : `No material found for "${cleaned}". Check the tag and try again.`
+        );
       }
     }
 
@@ -1208,7 +1798,6 @@
       currentItem = item;
       hideError();
 
-      // header
       document.getElementById('res-tag').textContent        = item.tag;
       document.getElementById('res-desc').textContent       = item.descricao;
       document.getElementById('res-master-tag').textContent = item.master_tag;
@@ -1219,12 +1808,11 @@
       document.getElementById('res-iso').textContent        = item.isometrico + ' · Rev. ' + item.revisao;
       document.getElementById('res-origem').textContent     = item.origem;
 
-      // badge colour by category
       const badge = document.getElementById('res-cat');
       badge.textContent = item.categoria;
-      badge.className   = 'result-status-badge ' + (item.categoria.includes('A') ? 'catA' : 'catB');
+      badge.className   = 'result-status-badge ' + (String(item.categoria).includes('A') ? 'catA' : 'catB');
 
-      // photos
+      // Photos
       const photoSection = document.getElementById('photos-section');
       const photoGrid    = document.getElementById('photo-grid');
       const fotos = Array.isArray(item.fotos) ? item.fotos : [];
@@ -1232,53 +1820,50 @@
 
       if (fotos.length) {
         photoSection.style.display = '';
-        photoGrid.innerHTML = fotos.map((f, i) => {
-          const url = './fotos/' + f;
-          return `
-            <div class="photo-thumb" onclick="openLightbox(${i})">
-              <img src="${escHtml(url)}" alt="Photo ${i+1}"
-                   onerror="this.parentElement.innerHTML = \`<div class=\\'photo-placeholder\\'><svg viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.5\\'><rect x=\\'3\\' y=\\'3\\' width=\\'18\\' height=\\'18\\' rx=\\'2\\'/><circle cx=\\'8.5\\' cy=\\'8.5\\' r=\\'1.5\\'/><polyline points=\\'21 15 16 10 5 21\\'/></svg><span>Photo ${i+1}</span></div>\`"
-              />
-              <div class="photo-overlay"><span>Photo ${i+1}</span></div>
-            </div>`;
-        }).join('');
+        photoGrid.innerHTML = fotos.map((f, i) => `
+          <div class="photo-thumb" onclick="openLightbox(${i})">
+            <img src="./fotos/${escHtml(f)}" alt="Photo ${i+1}" loading="lazy" />
+            <div class="photo-overlay"><span>Photo ${i+1}</span></div>
+          </div>`
+        ).join('');
       } else {
         photoSection.style.display = 'none';
       }
 
-      // action buttons
+      // Action buttons (support both packing_lists array and legacy packing_list string)
       const actionRow = document.getElementById('action-row');
-      const pls = Array.isArray(item.packing_lists) ? item.packing_lists : [];
-      let btns = '';
+      const pls = Array.isArray(item.packing_lists)
+        ? item.packing_lists
+        : (item.packing_list ? [item.packing_list] : []);
 
+      let btns = '';
       if (pls.length === 1) {
         btns += `
-          <a href="./packing-lists/${escHtml(pls[0])}" target="_blank" class="btn btn-indigo btn-block">
+          <button type="button" class="btn btn-indigo btn-block" onclick="openPackingList('${escHtml(pls[0])}')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
               <polyline points="14 2 14 8 20 8"/>
               <line x1="16" y1="13" x2="8" y2="13"/>
               <line x1="16" y1="17" x2="8" y2="17"/>
-              <polyline points="10 9 9 9 8 9"/>
             </svg>
-            Open Packing List
-          </a>`;
+            Open Packing List (${escHtml(pls[0])})
+          </button>`;
       } else if (pls.length > 1) {
         btns += `
-          <button class="btn btn-indigo btn-block" onclick="openPLModal()">
+          <button type="button" class="btn btn-indigo btn-block" onclick="openPLModal()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
               <polyline points="14 2 14 8 20 8"/>
               <line x1="16" y1="13" x2="8" y2="13"/>
               <line x1="16" y1="17" x2="8" y2="17"/>
             </svg>
-            Packing Lists (${pls.length} available)
+            Choose Packing List (${pls.length} available)
           </button>`;
       }
 
       if (fotos.length) {
         btns += `
-          <button class="btn btn-emerald btn-block" onclick="openLightbox(0)">
+          <button type="button" class="btn btn-emerald btn-block" onclick="openLightbox(0)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="2"/>
               <circle cx="8.5" cy="8.5" r="1.5"/>
@@ -1290,27 +1875,27 @@
 
       actionRow.innerHTML = btns || '<div style="font-size:12px;color:var(--wf-text-dim);text-align:center;padding:8px 0;">No documents attached</div>';
 
-      // show result, hide empty state
       document.getElementById('empty-state').style.display   = 'none';
       document.getElementById('result-section').style.display = '';
       document.getElementById('result-section').classList.add('show');
 
-      // scroll to result
       setTimeout(() => {
         document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 50);
+      }, 60);
     }
 
-    // ── Packing list modal ──
+    // ── Packing List Picker Modal ──
     function openPLModal() {
       if (!currentItem) return;
-      const pls = currentItem.packing_lists || [];
-      const opts = document.getElementById('pl-options');
-      document.getElementById('pl-modal-sub').textContent =
-        `"${currentItem.tag}" appears in ${pls.length} packing lists. Choose which one to open.`;
+      const pls = Array.isArray(currentItem.packing_lists)
+        ? currentItem.packing_lists
+        : (currentItem.packing_list ? [currentItem.packing_list] : []);
 
-      opts.innerHTML = pls.map(pl => `
-        <a href="./packing-lists/${escHtml(pl)}" target="_blank" class="pl-option" onclick="closePLModal()">
+      document.getElementById('pl-modal-sub').textContent =
+        `"${currentItem.tag}" appears in ${pls.length} packing lists. Choose which one to inspect.`;
+
+      document.getElementById('pl-options').innerHTML = pls.map(pl => `
+        <button type="button" class="pl-option" onclick="closePLModal(); openPackingList('${escHtml(pl)}')">
           <div class="pl-option-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
@@ -1319,12 +1904,12 @@
           </div>
           <div class="pl-option-info">
             <div class="pl-option-name">${escHtml(pl)}</div>
-            <div class="pl-option-meta">Tap to open PDF</div>
+            <div class="pl-option-meta">Open & highlight material row in yellow</div>
           </div>
           <div class="pl-option-arrow">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </div>
-        </a>`
+        </button>`
       ).join('');
 
       document.getElementById('pl-modal').classList.add('show');
@@ -1334,6 +1919,195 @@
       if (!e || e.target === document.getElementById('pl-modal')) {
         document.getElementById('pl-modal').classList.remove('show');
       }
+    }
+
+    // ── In-App Packing List PDF Viewer with Yellow Line Highlight ──
+    async function openPackingList(filename) {
+      const pdfUrl = './packing-lists/' + filename;
+      const modal  = document.getElementById('pdf-viewer-modal');
+      const container = document.getElementById('pdf-pages-container');
+      const pill   = document.getElementById('pdf-match-pill');
+      const navBtns= document.getElementById('pdf-nav-btns');
+
+      document.getElementById('pdf-doc-name').textContent = filename;
+      document.getElementById('pdf-doc-sub').textContent  = currentItem
+        ? `Target: ${currentItem.tag}`
+        : 'Packing List';
+      document.getElementById('pdf-raw-link').href = pdfUrl;
+
+      pill.textContent = 'Searching PDF...';
+      pill.className   = 'pdf-match-pill warn';
+      navBtns.style.display = 'none';
+      pdfMatchEls = [];
+      pdfMatchIdx = 0;
+
+      container.innerHTML = '<div class="pdf-loading">Rendering Packing List and locating material row...</div>';
+      modal.classList.add('show');
+      document.body.style.overflow = 'hidden';
+
+      if (!window.pdfjsLib) {
+        container.innerHTML = `<div class="pdf-loading">PDF viewer unavailable offline. <br/><br/><a href="${escHtml(pdfUrl)}" target="_blank" style="color:var(--wf-cyan)">Open Raw PDF ↗</a></div>`;
+        return;
+      }
+
+      try {
+        const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
+        container.innerHTML = '';
+
+        const availWidth = Math.min(window.innerWidth - 20, 820);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const targets = buildHighlightTargets(currentItem);
+        const matchedPages = new Set();
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const unscaled = page.getViewport({ scale: 1 });
+          const cssScale = availWidth / unscaled.width;
+          const viewport = page.getViewport({ scale: cssScale });
+
+          const pageWrap = document.createElement('div');
+          pageWrap.className = 'pdf-page-wrap';
+          pageWrap.style.width = `${Math.floor(viewport.width)}px`;
+
+          const canvas = document.createElement('canvas');
+          canvas.width  = Math.floor(viewport.width * dpr);
+          canvas.height = Math.floor(viewport.height * dpr);
+          canvas.style.width  = `${Math.floor(viewport.width)}px`;
+          canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+          const hlLayer = document.createElement('div');
+          hlLayer.className = 'pdf-highlight-layer';
+
+          pageWrap.appendChild(canvas);
+          pageWrap.appendChild(hlLayer);
+          container.appendChild(pageWrap);
+
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          // Extract text & group into horizontal rows to highlight the full material line
+          const textContent = await page.getTextContent();
+          const rows = groupPdfTextRows(textContent.items, viewport);
+
+          for (const row of rows) {
+            if (rowMatchesTargets(row.text, targets)) {
+              matchedPages.add(pageNum);
+              const band = document.createElement('div');
+              band.className = 'pdf-highlight-band';
+              const padX = 6;
+              const padY = 4;
+              const left   = Math.max(4, row.minX - padX);
+              const width  = Math.min(viewport.width - left - 4, (row.maxX - row.minX) + padX * 2);
+              const top    = Math.max(2, row.minY - padY);
+              const height = Math.max(16, (row.maxY - row.minY) + padY * 2);
+
+              band.style.left   = `${left}px`;
+              band.style.top    = `${top}px`;
+              band.style.width  = `${width}px`;
+              band.style.height = `${height}px`;
+              hlLayer.appendChild(band);
+              pdfMatchEls.push({ el: band, pageNum });
+            }
+          }
+        }
+
+        if (pdfMatchEls.length > 0) {
+          const pagesList = [...matchedPages].join(', ');
+          pill.textContent = `Highlighted · Page ${pagesList} (${pdfMatchEls.length} match${pdfMatchEls.length > 1 ? 'es' : ''})`;
+          pill.className   = 'pdf-match-pill';
+          if (pdfMatchEls.length > 1) navBtns.style.display = 'flex';
+          focusMatch(0);
+        } else {
+          pill.textContent = 'Tag not found in PDF text (scanned PDF?)';
+          pill.className   = 'pdf-match-pill warn';
+        }
+      } catch (err) {
+        console.error('PDF render error:', err);
+        pill.textContent = 'Could not preview PDF';
+        container.innerHTML = `<div class="pdf-loading">Unable to load PDF preview.<br/><br/><a href="${escHtml(pdfUrl)}" target="_blank" style="color:var(--wf-cyan)">Open Raw PDF ↗</a></div>`;
+      }
+    }
+
+    function buildHighlightTargets(item) {
+      if (!item) return [];
+      const raw = [item.tag, item.master_tag, item.qr_raw].filter(Boolean);
+      const targets = new Set();
+      for (const t of raw) {
+        const clean = norm(t);
+        if (clean.length >= 4) {
+          targets.add(clean);
+          targets.add(clean.replace(/\s+/g, ''));
+        }
+      }
+      return [...targets];
+    }
+
+    function groupPdfTextRows(items, viewport) {
+      const rows = [];
+      const Y_TOLERANCE = 5;
+
+      for (const it of items) {
+        if (!it.str || !it.str.trim()) continue;
+        // Transform PDF coordinates -> CSS viewport coordinates
+        const tx = pdfjsLib.Util.transform(viewport.transform, it.transform);
+        const x = tx[4];
+        const baselineY = tx[5];
+        const fontHeight = Math.hypot(tx[2], tx[3]) || (it.height * viewport.scale) || 10;
+        const w = (it.width * viewport.scale) || (it.str.length * fontHeight * 0.55);
+        const topY = baselineY - fontHeight * 0.88;
+        const bottomY = baselineY + fontHeight * 0.25;
+
+        let row = rows.find(r => Math.abs(r.baselineY - baselineY) <= Y_TOLERANCE);
+        if (!row) {
+          row = {
+            baselineY,
+            minX: x,
+            maxX: x + w,
+            minY: topY,
+            maxY: bottomY,
+            parts: []
+          };
+          rows.push(row);
+        }
+        row.minX = Math.min(row.minX, x);
+        row.maxX = Math.max(row.maxX, x + w);
+        row.minY = Math.min(row.minY, topY);
+        row.maxY = Math.max(row.maxY, bottomY);
+        row.parts.push({ x, str: it.str });
+      }
+
+      for (const r of rows) {
+        r.parts.sort((a, b) => a.x - b.x);
+        r.text = r.parts.map(p => p.str).join(' ');
+      }
+      rows.sort((a, b) => a.baselineY - b.baselineY);
+      return rows;
+    }
+
+    function rowMatchesTargets(rowText, targets) {
+      if (!targets.length) return false;
+      const normalized = norm(rowText);
+      const compact    = normalized.replace(/\s+/g, '');
+      return targets.some(t => normalized.includes(t) || compact.includes(t));
+    }
+
+    function focusMatch(idx) {
+      if (!pdfMatchEls.length) return;
+      pdfMatchEls.forEach(m => m.el.classList.remove('active'));
+      pdfMatchIdx = (idx + pdfMatchEls.length) % pdfMatchEls.length;
+      const target = pdfMatchEls[pdfMatchIdx];
+      target.el.classList.add('active');
+      target.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function jumpMatch(delta) {
+      focusMatch(pdfMatchIdx + delta);
+    }
+
+    function closePdfViewer() {
+      document.getElementById('pdf-viewer-modal').classList.remove('show');
+      document.body.style.overflow = '';
     }
 
     // ── Lightbox ──
@@ -1368,11 +2142,17 @@
       }
     }
 
-    // ── Error / hide helpers ──
+    // ── Banner & visibility helpers ──
+    function showScanBanner(msg) {
+      document.getElementById('scan-banner-text').textContent = msg;
+      document.getElementById('scan-banner').classList.add('show');
+    }
+    function hideScanBanner() {
+      document.getElementById('scan-banner').classList.remove('show');
+    }
     function showError(msg) {
-      const el = document.getElementById('error-banner');
       document.getElementById('error-text').textContent = msg;
-      el.classList.add('show');
+      document.getElementById('error-banner').classList.add('show');
     }
     function hideError() {
       document.getElementById('error-banner').classList.remove('show');
@@ -1382,12 +2162,12 @@
       document.getElementById('empty-state').style.display    = '';
     }
 
-    // ── Keyboard shortcut: Escape closes modals ──
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
+        closePdfViewer();
         closeLightbox();
         closePLModal();
-        stopScanner();
+        if (scannerActive) stopScanner();
       }
     });
   </script>
